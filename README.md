@@ -30,6 +30,7 @@ AI 驱动的个人阅读与成长平台。个性化荐书、深度伴读、知�
 | 如何找回原话、检索近义笔记和核对引用 | [PostgreSQL 与 Qdrant 检索设计](docs/superpowers/specs/2026-12-16-retrieval-design.md) |
 | 阅读秘书能查什么、何时停止、哪些操作要本人确认 | [伴读 Agent 与 AG-UI 交互设计](docs/superpowers/specs/2026-12-16-reading-agent-design.md) |
 | 如何查看和纠正 AI 对我的了解，重读前如何隐藏答案 | [长期记忆与上下文设计](docs/superpowers/specs/2026-12-16-reading-memory-design.md) |
+| 截图和封面存在哪里，哪些图片会交给 AI，如何备份 | [SeaweedFS 与附件管理设计](docs/superpowers/specs/2026-12-16-attachment-storage-design.md) |
 | 如何试用和查看九张页面预览 | [原型体验指南](docs/prototype/README.md) |
 | 导读方法与可配置提示词 | [产品设计第三稿](docs/superpowers/specs/2026-12-15-reading-companion-product-v3.md) |
 | 早期讨论 · 导师何时主动提问 | [历史资料与主动提问](docs/superpowers/specs/2026-12-15-reading-context-discussion.md) |

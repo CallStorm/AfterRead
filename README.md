@@ -27,6 +27,7 @@ AI 驱动的个人阅读与成长平台。个性化荐书、深度伴读、知�
 | 想了解什么 | 从这里开始 |
 | --- | --- |
 | 最新产品范围、核心规则和验收情境 | [当前产品说明](docs/product.md) |
+| 如何邀请成员、找回账号和隔离不同读者的资料 | [内置账号与书房权限设计](docs/superpowers/specs/2026-12-16-account-access-design.md) |
 | 阅读工作区如何速记、整理知识、导出 Markdown 和展示 AI 回答 | [React 前端与混合编辑设计](docs/superpowers/specs/2026-12-16-frontend-design.md) |
 | 如何找回原话、检索近义笔记和核对引用 | [PostgreSQL 与 Qdrant 检索设计](docs/superpowers/specs/2026-12-16-retrieval-design.md) |
 | 阅读秘书能查什么、何时停止、哪些操作要本人确认 | [伴读 Agent 与 AG-UI 交互设计](docs/superpowers/specs/2026-12-16-reading-agent-design.md) |

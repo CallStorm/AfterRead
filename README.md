@@ -6,6 +6,8 @@ AI 驱动的个人阅读与成长平台。个性化荐书、深度伴读、知�
 
 **当前阶段为产品设计与 PC 交互原型。** 原型可以离线试用，AI 对话、推荐和供应商连接使用模拟数据。正式应用尚未开发或部署。
 
+正式方案采用独立部署的 LiteLLM Proxy。管理员在 LiteLLM 中配置供应商和模型，掩卷通过 API 调用，读者按用途选择可用模型。原型中的供应商管理页仅保留为早期设计示例。
+
 ![掩卷首页，继续阅读《长安的荔枝》](docs/prototype/preview/01-今日.png)
 
 ## 试一遍《长安的荔枝》
@@ -26,8 +28,8 @@ AI 驱动的个人阅读与成长平台。个性化荐书、深度伴读、知�
 | --- | --- |
 | 最新产品范围、核心规则和验收情境 | [当前产品说明](docs/product.md) |
 | 如何试用和查看九张页面预览 | [原型体验指南](docs/prototype/README.md) |
-| 导读方法、可配置提示词与模型供应商 | [产品设计第三稿](docs/superpowers/specs/2026-12-15-reading-companion-product-v3.md) |
+| 导读方法与可配置提示词 | [产品设计第三稿](docs/superpowers/specs/2026-12-15-reading-companion-product-v3.md) |
 | AI 能使用哪些历史资料，如何检索和引用 | [长期记忆与主动提问](docs/superpowers/specs/2026-12-15-reading-context-discussion.md) |
-| 添加供应商与筛选模型的界面 | [供应商设置](docs/superpowers/specs/reading-secretary-provider-setup.png) · [模型目录](docs/superpowers/specs/reading-secretary-provider-models.png) |
+| 历史设计 · 已由 LiteLLM 管理界面取代 | [供应商设置](docs/superpowers/specs/reading-secretary-provider-setup.png) · [模型目录](docs/superpowers/specs/reading-secretary-provider-models.png) |
 
 早期文档沿用「阅读秘书」这个名称。产品定名为「掩卷 · AfterRead」后，阅读秘书指应用里的 AI 伴读助手。

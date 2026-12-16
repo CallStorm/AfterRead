@@ -13,13 +13,19 @@
 - 每位读者有独立的书架、学习画像、阅读记录、对话、知识、温习、实践和附件。检索、引用、导出和后台处理也要遵守读者边界。
 - 模型服务统一通过独立部署的 LiteLLM Proxy 接入。沿用方案 C 的用途偏好，管理员提供默认值，读者可在获准的模型中按用途覆盖。共享模型不授予查看其他读者资料的权限。
 - PostgreSQL 保存业务记录、原话、版本、授权和引用关系。独立部署的 Qdrant 负责全文和向量检索。封面、截图及后续音频进入专业对象存储。
-- 对象存储选型、Agent 框架和 AG-UI 接入方式仍在讨论。早期文档中的单人部署与 SQLite 建议仅保留为设计历史。
+- 阅读秘书采用 Pydantic AI 和 AG-UI。对象存储选型仍在讨论。早期文档中的单人部署与 SQLite 建议仅保留为设计历史。
 
 ### 历史检索与引用
 
 **已确认**　首版采用 Qdrant 1.20 或更高版本。关键词检索使用 BM25，语义检索使用稠密向量。两路都可用时由 Qdrant 用 RRF 合并排名。首版不引入 PGroonga。嵌入和可选的重排序均通过独立的 LiteLLM Proxy 调用。
 
 找某次讨论、最早的回答或实践次数，直接查 PostgreSQL。找相似观点时，先限定读者、阅读范围和授权，再查 Qdrant。展示、引用或发送给模型前，回到 PostgreSQL 核对权限、版本和原话。具体场景与验证方法见[检索设计](superpowers/specs/2026-12-16-retrieval-design.md)。
+
+### 伴读 Agent 与交互
+
+**自主程度采用方案 B，有限自主。** 一个 Pydantic AI 伴读 Agent 随请求在 FastAPI 后端运行。前端通过 AG-UI 接收 SSE 事件，展示检索进度、回答、出处和可修改的草稿。长期阅读资料、对话和授权由 AfterRead 管理。
+
+应用先准备当前问题所需的材料。证据不足时，Agent 可在本轮授权范围内最多补查两轮。没有获准的证据时明确说明缺口。知识入库、修改学习画像、创建实践任务均须本人确认。详见[伴读 Agent 设计](superpowers/specs/2026-12-16-reading-agent-design.md)。
 
 ### 模型服务与用途偏好
 
@@ -111,5 +117,5 @@ AfterRead 只使用网关的模型目录和推理接口。浏览器访问 AfterR
 - [最初提案](superpowers/specs/2026-12-15-reading-companion-design.md)保留阅读缘起、初始书单与早期技术设想。
 - [第二稿](superpowers/specs/2026-12-15-reading-companion-product-v2.md)细化学习画像、合书讨论和阅读案例。
 - [第三稿](superpowers/specs/2026-12-15-reading-companion-product-v3.md)细化推荐、导读依据和提示词。第七节供应商界面仅保留为历史设计。
-- [上下文专题](superpowers/specs/2026-12-15-reading-context-discussion.md)记录检索、权限、长期导师和运行框架的候选方案。
+- [上下文专题](superpowers/specs/2026-12-15-reading-context-discussion.md)记录长期导师和历史记忆的讨论。[检索设计](superpowers/specs/2026-12-16-retrieval-design.md)和[伴读 Agent 设计](superpowers/specs/2026-12-16-reading-agent-design.md)记录已确认的技术取舍。
 - [供应商界面与生成记录](superpowers/specs/reading-secretary-provider-visual-prompts.md)及[原型插画记录](prototype/illustration-prompts.md)保留设计素材的来源。

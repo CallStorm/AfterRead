@@ -27,6 +27,7 @@ AI 驱动的个人阅读与成长平台。个性化荐书、深度伴读、知�
 | 想了解什么 | 从这里开始 |
 | --- | --- |
 | 最新产品范围、核心规则和验收情境 | [当前产品说明](docs/product.md) |
+| 如何找回原话、检索近义笔记和核对引用 | [PostgreSQL 与 Qdrant 检索设计](docs/superpowers/specs/2026-12-16-retrieval-design.md) |
 | 如何试用和查看九张页面预览 | [原型体验指南](docs/prototype/README.md) |
 | 导读方法与可配置提示词 | [产品设计第三稿](docs/superpowers/specs/2026-12-15-reading-companion-product-v3.md) |
 | AI 能使用哪些历史资料，如何检索和引用 | [长期记忆与主动提问](docs/superpowers/specs/2026-12-15-reading-context-discussion.md) |

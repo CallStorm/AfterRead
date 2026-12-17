@@ -4,7 +4,7 @@
 
 **两台服务器分别部署。** A 机维护读者的书房，B 机独立运行 LiteLLM Proxy。读者只登录 AfterRead。即使 B 机停机，A 机仍能保存文字和截图、查询关键词、打开原始记录、温习和记录实践。
 
-[产品范围](product.md) · [部署、容量与恢复](deployment.md) · [双机拓扑大图](diagrams/deployment.svg) · [阅读流程大图](diagrams/reading-flow.svg)
+[产品范围](product.md) · [数据库设计](database.md) · [部署、容量与恢复](deployment.md) · [双机拓扑大图](diagrams/deployment.svg) · [阅读流程大图](diagrams/reading-flow.svg)
 
 ## 1. 决策范围
 
@@ -104,6 +104,7 @@ AfterRead/
 
 - 每一条私人资料都归属稳定的读者标识。关系链为「读者 → 书架条目 → 阅读遍次 → 记录或讨论 → 来源版本」。同书的公共书目不含私人封面、进度、画像或回答。
 - 知识可以引用多条记录或讨论。每次修改增加版本，引用保持指向当时的版本。温习尝试保留作答时对照的知识版本。实践可关联多本书，计划、尝试、回访分开记录。
+- 重读时默认修订原卡，也可另建。建议将温习计划关联到卡片，将出题、实践依据关联到确切版本。详见[数据库设计与验收场景](database.md)和[核心实体关系图](diagrams/reading-erd.svg)。
 - PostgreSQL 保存 Tiptap JSON、派生纯文本、权限、版本、来源、附件校验信息和任务。应用按请求核对读者，私有表用行级安全再限制，事务结束清除读者上下文。运行角色不拥有私有表且不能绕过行级安全。参见 [PostgreSQL 行级安全](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)。
 - SeaweedFS 保存文件字节。数据库中引用稳定附件标识，文件采用不可变对象键。替换原图创建新对象。保存、删除与模型使用分别授权。
 

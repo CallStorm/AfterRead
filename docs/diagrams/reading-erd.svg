@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1030" viewBox="0 0 1440 1030" role="img" aria-labelledby="title desc">
+  <title id="title">掩卷 · 同一张知识卡的两遍阅读</title>
+  <desc id="desc">私人书架下每遍阅读独立记录。卡片只有一份温习计划，具体作答和行动依据指向形成时的版本。图中省略每条私有关系上的读者编号。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#487467"/></marker>
+    <marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#9D5622"/></marker>
+    <style>text{font-family:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+  </defs>
+  <rect x="0" y="0" width="1440" height="1030" rx="0" fill="#FCFBF7" stroke="none" stroke-width="1.5"/>
+  <text x="38" y="52" font-size="34" fill="#164C40" font-weight="700" text-anchor="start">两遍阅读，同一张知识卡</text>
+  <text x="40" y="88" font-size="19" fill="#4A645C" font-weight="400" text-anchor="start">核心实体关系图   /   每条关联都在同一位读者的书房内</text>
+  <text x="1400" y="50" font-size="17" fill="#164C40" font-weight="650" text-anchor="end">AFTERREAD     /     01</text>
+  <text x="1400" y="86" font-size="17" fill="#4A645C" font-weight="400" text-anchor="end">箭头从父表指向引用它的表，标记表示每条父记录可关联的条数</text>
+  <rect x="36" y="119" width="270" height="166" rx="14" fill="#FFFFFF" stroke="#B7D1C4" stroke-width="1.5"/>
+  <text x="54" y="154" font-size="22" fill="#164C40" font-weight="680" text-anchor="start">书架条目</text>
+  <text x="54" y="181" font-size="18" fill="#164C40" font-weight="600" text-anchor="start">library_books</text>
+  <rect x="53" y="198" width="236" height="1.4" rx="0" fill="#D4E4DC" stroke="none" stroke-width="1.5"/>
+  <text x="54" y="231" font-size="17" fill="#203E37" font-weight="550" text-anchor="start">id · 书名和封面</text>
+  <text x="54" y="262" font-size="17" fill="#4A645C" font-weight="400" text-anchor="start">想读时也可没有阅读任务</text>
+  <rect x="402" y="119" width="270" height="166" rx="14" fill="#FFFFFF" stroke="#B7D1C4" stroke-width="1.5"/>
+  <text x="420" y="154" font-size="22" fill="#164C40" font-weight="680" text-anchor="start">一遍阅读</text>
+  <text x="420" y="181" font-size="18" fill="#164C40" font-weight="600" text-anchor="start">reading_runs</text>
+  <rect x="419" y="198" width="236" height="1.4" rx="0" fill="#D4E4DC" stroke="none" stroke-width="1.5"/>
+  <text x="420" y="231" font-size="17" fill="#203E37" font-weight="550" text-anchor="start">library_book_id + run_no</text>
+  <text x="420" y="262" font-size="17" fill="#4A645C" font-weight="400" text-anchor="start">每次重读新建一遍</text>
+  <rect x="768" y="119" width="270" height="166" rx="14" fill="#FFFFFF" stroke="#B7D1C4" stroke-width="1.5"/>
+  <text x="786" y="154" font-size="22" fill="#164C40" font-weight="680" text-anchor="start">阅读记录</text>
+  <text x="786" y="181" font-size="18" fill="#164C40" font-weight="600" text-anchor="start">notes</text>
+  <rect x="785" y="198" width="236" height="1.4" rx="0" fill="#D4E4DC" stroke="none" stroke-width="1.5"/>
+  <text x="786" y="231" font-size="17" fill="#203E37" font-weight="550" text-anchor="start">run_id · 本遍的原话</text>
+  <text x="786" y="262" font-size="17" fill="#4A645C" font-weight="400" text-anchor="start">稍后思考可单独取消</text>
+  <rect x="1134" y="119" width="270" height="166" rx="14" fill="#FFFFFF" stroke="#B7D1C4" stroke-width="1.5"/>
+  <text x="1152" y="154" font-size="22" fill="#164C40" font-weight="680" text-anchor="start">记录版本</text>
+  <text x="1152" y="181" font-size="18" fill="#164C40" font-weight="600" text-anchor="start">note_versions</text>
+  <rect x="1151" y="198" width="236" height="1.4" rx="0" fill="#D4E4DC" stroke="none" stroke-width="1.5"/>
+  <text x="1152" y="231" font-size="17" fill="#203E37" font-weight="550" text-anchor="start">note_id + version_no</text>
+  <text x="1152" y="262" font-size="17" fill="#4A645C" font-weight="400" text-anchor="start">原文和截图按版本保留</text>
+  <path d="M306 202H399" fill="none" stroke="#487467" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="354" y="190" font-size="17" fill="#4A645C" font-weight="600" text-anchor="middle">0…N</text>
+  <path d="M672 202H765" fill="none" stroke="#487467" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="720" y="190" font-size="17" fill="#4A645C" font-weight="600" text-anchor="middle">0…N</text>
+  <path d="M1038 202H1131" fill="none" stroke="#487467" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="1086" y="190" font-size="17" fill="#4A645C" font-weight="600" text-anchor="middle">1…N</text>
+  <path d="M537 285V346H861V400" fill="none" stroke="#9D5622" stroke-width="2" stroke-linejoin="round" marker-end="url(#amber)"/>
+  <text x="696" y="333" font-size="17" fill="#8B4A1B" font-weight="600" text-anchor="middle">0…N    本遍形成的知识</text>
+  <path d="M1269 285V400" fill="none" stroke="#487467" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="1285" y="349" font-size="17" fill="#4A645C" font-weight="600" text-anchor="start">0…1</text>
+  <rect x="36" y="403" width="270" height="166" rx="14" fill="#FFFFFF" stroke="#B7D1C4" stroke-width="1.5"/>
+  <text x="54" y="438" font-size="22" fill="#164C40" font-weight="680" text-anchor="start">温习计划</text>
+  <text x="54" y="465" font-size="18" fill="#164C40" font-weight="600" text-anchor="start">review_schedules</text>
+  <rect x="53" y="482" width="236" height="1.4" rx="0" fill="#D4E4DC" stroke="none" stroke-width="1.5"/>
+  <text x="54" y="515" font-size="17" fill="#203E37" font-weight="550" text-anchor="start">card_id · 下次到期时间</text>
+  <text x="54" y="546" font-size="17" fill="#4A645C" font-weight="400" text-anchor="start">修订后沿用原计划</text>
+  <rect x="402" y="403" width="270" height="166" rx="14" fill="#FFF8EB" stroke="#D6B689" stroke-width="1.5"/>
+  <text x="420" y="438" font-size="22" fill="#8B4A1B" font-weight="680" text-anchor="start">知识卡</text>
+  <text x="420" y="465" font-size="18" fill="#8B4A1B" font-weight="600" text-anchor="start">cards</text>
+  <rect x="419" y="482" width="236" height="1.4" rx="0" fill="#ECD7B8" stroke="none" stroke-width="1.5"/>
+  <text x="420" y="515" font-size="17" fill="#203E37" font-weight="550" text-anchor="start">id · 同一个观点</text>
+  <text x="420" y="546" font-size="17" fill="#4A645C" font-weight="400" text-anchor="start">首次确认时创建</text>
+  <rect x="768" y="403" width="270" height="166" rx="14" fill="#FFF8EB" stroke="#D6B689" stroke-width="1.5"/>
+  <text x="786" y="438" font-size="22" fill="#8B4A1B" font-weight="680" text-anchor="start">知识版本</text>
+  <text x="786" y="465" font-size="18" fill="#8B4A1B" font-weight="600" text-anchor="start">card_versions</text>
+  <rect x="785" y="482" width="236" height="1.4" rx="0" fill="#ECD7B8" stroke="none" stroke-width="1.5"/>
+  <text x="786" y="515" font-size="17" fill="#203E37" font-weight="550" text-anchor="start">card_id + version_no</text>
+  <text x="786" y="546" font-size="17" fill="#4A645C" font-weight="400" text-anchor="start">每次修订追加一版</text>
+  <rect x="1134" y="403" width="270" height="166" rx="14" fill="#FFFFFF" stroke="#B7D1C4" stroke-width="1.5"/>
+  <text x="1152" y="438" font-size="22" fill="#164C40" font-weight="680" text-anchor="start">可追溯的来源</text>
+  <text x="1152" y="465" font-size="18" fill="#164C40" font-weight="600" text-anchor="start">sources</text>
+  <rect x="1151" y="482" width="236" height="1.4" rx="0" fill="#D4E4DC" stroke="none" stroke-width="1.5"/>
+  <text x="1152" y="515" font-size="17" fill="#203E37" font-weight="550" text-anchor="start">id · 仅绑定一项原始材料</text>
+  <text x="1152" y="546" font-size="17" fill="#4A645C" font-weight="400" text-anchor="start">按确切版本核验权限</text>
+  <path d="M402 486H309" fill="none" stroke="#487467" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="354" y="474" font-size="17" fill="#4A645C" font-weight="600" text-anchor="middle">0…1</text>
+  <path d="M672 486H765" fill="none" stroke="#9D5622" stroke-width="2" stroke-linejoin="round" marker-end="url(#amber)"/>
+  <text x="720" y="474" font-size="17" fill="#8B4A1B" font-weight="600" text-anchor="middle">1…N</text>
+  <path d="M1038 486H1131" fill="none" stroke="#487467" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="1086" y="474" font-size="17" fill="#4A645C" font-weight="600" text-anchor="middle">0…1</text>
+  <path d="M850 569V643H171V721" fill="none" stroke="#9D5622" stroke-width="2" stroke-linejoin="round" marker-end="url(#amber)"/>
+  <text x="509" y="628" font-size="17" fill="#8B4A1B" font-weight="600" text-anchor="middle">0…N    每次温习保留出题时的版本</text>
+  <path d="M948 724V668H1196V572" fill="none" stroke="#487467" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="1067" y="652" font-size="17" fill="#4A645C" font-weight="600" text-anchor="middle">0…1    事件来源</text>
+  <path d="M1332 569V721" fill="none" stroke="#487467" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="1314" y="629" font-size="17" fill="#4A645C" font-weight="600" text-anchor="end">0…N</text>
+  <text x="1314" y="655" font-size="16" fill="#4A645C" font-weight="400" text-anchor="end">两条外键</text>
+  <rect x="36" y="724" width="270" height="166" rx="14" fill="#FFFFFF" stroke="#B7D1C4" stroke-width="1.5"/>
+  <text x="54" y="759" font-size="22" fill="#164C40" font-weight="680" text-anchor="start">温习作答</text>
+  <text x="54" y="786" font-size="18" fill="#164C40" font-weight="600" text-anchor="start">review_attempts</text>
+  <rect x="53" y="803" width="236" height="1.4" rx="0" fill="#D4E4DC" stroke="none" stroke-width="1.5"/>
+  <text x="54" y="836" font-size="17" fill="#203E37" font-weight="550" text-anchor="start">card_id + card_version_id</text>
+  <text x="54" y="867" font-size="17" fill="#4A645C" font-weight="400" text-anchor="start">题目和当时的回答</text>
+  <rect x="402" y="724" width="270" height="166" rx="14" fill="#FFFFFF" stroke="#B7D1C4" stroke-width="1.5"/>
+  <text x="420" y="759" font-size="22" fill="#164C40" font-weight="680" text-anchor="start">实践</text>
+  <text x="420" y="786" font-size="18" fill="#164C40" font-weight="600" text-anchor="start">practices</text>
+  <rect x="419" y="803" width="236" height="1.4" rx="0" fill="#D4E4DC" stroke="none" stroke-width="1.5"/>
+  <text x="420" y="836" font-size="17" fill="#203E37" font-weight="550" text-anchor="start">id · 下次回访时间</text>
+  <text x="420" y="867" font-size="17" fill="#4A645C" font-weight="400" text-anchor="start">一件事可以关联多本书</text>
+  <rect x="768" y="724" width="270" height="166" rx="14" fill="#FFFFFF" stroke="#B7D1C4" stroke-width="1.5"/>
+  <text x="786" y="759" font-size="22" fill="#164C40" font-weight="680" text-anchor="start">实践事件</text>
+  <text x="786" y="786" font-size="18" fill="#164C40" font-weight="600" text-anchor="start">practice_events</text>
+  <rect x="785" y="803" width="236" height="1.4" rx="0" fill="#D4E4DC" stroke="none" stroke-width="1.5"/>
+  <text x="786" y="836" font-size="17" fill="#203E37" font-weight="550" text-anchor="start">practice_id + seq</text>
+  <text x="786" y="867" font-size="17" fill="#4A645C" font-weight="400" text-anchor="start">计划、尝试、结果分开记</text>
+  <rect x="1134" y="724" width="270" height="166" rx="14" fill="#FFFFFF" stroke="#B7D1C4" stroke-width="1.5"/>
+  <text x="1152" y="759" font-size="22" fill="#164C40" font-weight="680" text-anchor="start">来源关系</text>
+  <text x="1152" y="786" font-size="18" fill="#164C40" font-weight="600" text-anchor="start">source_links</text>
+  <rect x="1151" y="803" width="236" height="1.4" rx="0" fill="#D4E4DC" stroke="none" stroke-width="1.5"/>
+  <text x="1152" y="836" font-size="17" fill="#203E37" font-weight="550" text-anchor="start">derived_id → basis_id</text>
+  <text x="1152" y="867" font-size="17" fill="#4A645C" font-weight="400" text-anchor="start">计划依据哪版知识</text>
+  <path d="M672 807H765" fill="none" stroke="#487467" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="720" y="795" font-size="17" fill="#4A645C" font-weight="600" text-anchor="middle">1…N</text>
+  <rect x="36" y="925" width="1368" height="75" rx="13" fill="#E9F2EC" stroke="none" stroke-width="1.5"/>
+  <text x="60" y="971" font-size="20" fill="#164C40" font-weight="650" text-anchor="start">《长安的荔枝》</text>
+  <text x="244" y="971" font-size="20" fill="#203E37" font-weight="450" text-anchor="start">第二遍修订形成第 2 版。第一遍的作答和行动仍指向第 1 版，下一次出题采用第 2 版。</text>
+</svg>

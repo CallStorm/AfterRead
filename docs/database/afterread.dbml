@@ -1,0 +1,1084 @@
+// 掩卷 · AfterRead | A 机 PostgreSQL 设计草案 | 2026-12-17
+// DBML 是关系图源文件。部分唯一索引、行级安全、授权和事务约束见 ../database.md。
+// 由应用分配 UUID。reader_id 是私有记录的归属，同一书房内的关联使用复合外键。
+// 不含 Oban 内部表、网关库、向量索引、文件实体和部署密钥。
+Project AfterRead {
+  database_type: 'PostgreSQL'
+}
+
+// 01   账号与身份
+
+Table accounts {
+  Note: '读者与管理员共用一个稳定身份，先邀请后激活。'
+  id uuid [pk]
+  login_name text [not null]
+  display_name text [not null]
+  role text [not null]
+  status text [not null]
+  password_hash text
+  recovery_hash text
+  auth_epoch bigint [not null]
+  projection_seq bigint [not null]
+  timezone text [not null]
+  created_at timestamptz [not null, default: `now()`]
+  disabled_at timestamptz
+
+  indexes {
+    login_name [unique]
+  }
+
+  checks {
+    `role IN ('reader','admin')`
+    `status IN ('invited','active','disabled','closed')`
+    `status <> 'active' OR (password_hash IS NOT NULL AND recovery_hash IS NOT NULL)`
+    `auth_epoch >= 0`
+    `projection_seq >= 0`
+  }
+}
+
+Table invitations {
+  Note: 'reader_id 为待激活账号。消费一次后不再有效。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  issuer_id uuid [not null]
+  token_digest text [not null]
+  issued_at timestamptz [not null]
+  expires_at timestamptz [not null]
+  used_at timestamptz
+  revoked_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    token_digest [unique]
+  }
+
+  checks {
+    `expires_at > issued_at`
+  }
+}
+
+Table login_sessions {
+  Note: '浏览器仅持有随机会话值。换密码、停用或找回后比对账号代次。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  token_digest text [not null]
+  auth_epoch bigint [not null]
+  device_label text
+  created_at timestamptz [not null, default: `now()`]
+  seen_at timestamptz [not null]
+  expires_at timestamptz [not null]
+  revoked_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, expires_at)
+    token_digest [unique]
+  }
+
+  checks {
+    `expires_at > created_at`
+  }
+}
+
+Table audit_events {
+  Note: '受限操作审计。仅记主体、动作与结果码，无正文、原始令牌或密钥。'
+  id uuid [pk]
+  actor_id uuid
+  subject_id uuid
+  operation text [not null]
+  outcome text [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (subject_id, created_at)
+  }
+}
+
+// 02   书架与每一遍阅读
+
+Table catalog_books {
+  Note: '只存公共书目元数据。未匹配书目的私人手工录入留在本人书房。'
+  id uuid [pk]
+  title text [not null]
+  authors jsonb [not null]
+  catalog_key text
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    catalog_key [unique]
+  }
+}
+
+Table editions {
+  Note: '同一作品的不同出版版本。页码以本次使用的版本为准。'
+  id uuid [pk]
+  book_id uuid [not null]
+  isbn13 text
+  publisher text
+  published_year integer
+  page_count integer
+
+  indexes {
+    (book_id, id) [unique]
+    isbn13 [unique]
+  }
+
+  checks {
+    `page_count IS NULL OR page_count > 0`
+  }
+}
+
+Table library_books {
+  Note: '私人书架条目。仅想读时无阅读遍次。书名不能作为唯一键。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  book_id uuid
+  title text [not null]
+  authors jsonb
+  cover_id uuid
+  wanted_at timestamptz
+  reading_goal text
+  created_at timestamptz [not null, default: `now()`]
+  archived_at timestamptz
+  deleted_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, wanted_at)
+    (reader_id, book_id)
+  }
+}
+
+Table reading_runs {
+  Note: '每次重读新增一行。本遍资料与讨论保持独立。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  library_book_id uuid [not null]
+  edition_id uuid
+  edition_label text
+  run_no integer [not null]
+  state text [not null]
+  goal text
+  preferences jsonb
+  started_at timestamptz [not null]
+  ended_at timestamptz
+  deleted_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, library_book_id, run_no) [unique]
+    (reader_id, state, started_at)
+  }
+
+  checks {
+    `run_no > 0`
+    `state IN ('reading','paused','finished','stopped')`
+    `ended_at IS NULL OR ended_at >= started_at`
+    `(state IN ('finished','stopped')) = (ended_at IS NOT NULL)`
+  }
+}
+
+Table reading_sessions {
+  Note: '实际阅读足迹。按事件发生时的当地日期去重统计天数。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  run_id uuid [not null]
+  occurred_at timestamptz [not null]
+  local_day date [not null]
+  minutes integer
+  location jsonb
+  progress_pct numeric
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, run_id, id) [unique]
+    (reader_id, run_id, occurred_at)
+    (reader_id, local_day)
+  }
+
+  checks {
+    `minutes IS NULL OR minutes >= 0`
+    `progress_pct IS NULL OR progress_pct BETWEEN 0 AND 100`
+  }
+}
+
+Table notes {
+  Note: '记录类型与稍后思考标志互相独立。最初判断也可以单独留存。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  run_id uuid [not null]
+  session_id uuid
+  kind text [not null]
+  think_later boolean [not null]
+  created_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, run_id, created_at)
+  }
+
+  checks {
+    `kind IN ('initial','thought','excerpt','question','image')`
+  }
+}
+
+Table note_versions {
+  Note: '记录的具体版本。支持只有图片，图文顺序由编辑文档与来源关系共同保留。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  note_id uuid [not null]
+  version_no integer [not null]
+  doc jsonb
+  plain_text text
+  location jsonb
+  created_at timestamptz [not null, default: `now()`]
+  purged_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, note_id, version_no) [unique]
+  }
+
+  checks {
+    `version_no > 0`
+  }
+}
+
+// 03   私有附件与模型识别
+
+Table assets {
+  Note: '只存私有对象指针和校验信息，字节在 SeaweedFS。封面和缩略图各有独立归属。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  parent_id uuid
+  kind text [not null]
+  object_key text
+  media_type text [not null]
+  byte_size bigint
+  sha256 text
+  state text [not null]
+  created_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, parent_id)
+    (reader_id, state, created_at)
+    object_key [unique]
+  }
+
+  checks {
+    `state IN ('pending','ready','failed','deleted')`
+    `byte_size IS NULL OR byte_size >= 0`
+    `state <> 'ready' OR (object_key IS NOT NULL AND sha256 IS NOT NULL AND byte_size IS NOT NULL)`
+  }
+}
+
+Table ocr_versions {
+  Note: '识别与每次人工校正分开，不能覆盖原图或冒充个人观点。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  asset_id uuid [not null]
+  version_no integer [not null]
+  origin text [not null]
+  ai_run_id uuid
+  body text
+  created_at timestamptz [not null, default: `now()`]
+  purged_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, asset_id, version_no) [unique]
+  }
+
+  checks {
+    `version_no > 0`
+    `origin IN ('model','correction')`
+  }
+}
+
+// 04   知识、温习与实践
+
+Table cards {
+  Note: '本人确认后的稳定卡片身份。最新版本按版本号取，归档后停止到期提醒。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  created_at timestamptz [not null, default: `now()`]
+  archived_at timestamptz
+  deleted_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, created_at)
+  }
+}
+
+Table card_versions {
+  Note: '每次修改新增版本。run_id 为形成该版的阅读遍次，所有证据另按版本关联。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  card_id uuid [not null]
+  version_no integer [not null]
+  run_id uuid
+  title text
+  topics text[]
+  doc jsonb
+  plain_text text
+  review_question text
+  change_reason text
+  confirmed_at timestamptz [not null]
+  purged_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, card_id, version_no) [unique]
+    (reader_id, card_id, id) [unique]
+    (reader_id, run_id, confirmed_at)
+  }
+
+  checks {
+    `version_no > 0`
+    `purged_at IS NOT NULL OR (title IS NOT NULL AND doc IS NOT NULL)`
+  }
+}
+
+Table review_schedules {
+  Note: '每张卡至多一份日程。修订不能复制日程或提前判定复习。'
+  reader_id uuid [not null]
+  card_id uuid [not null]
+  state text [not null]
+  next_due_at timestamptz
+  completed_count integer [not null]
+  last_answered_at timestamptz
+  updated_at timestamptz [not null]
+
+  indexes {
+    (reader_id, card_id) [pk]
+    (reader_id, state, next_due_at)
+  }
+
+  checks {
+    `state IN ('active','paused','stopped')`
+    `completed_count >= 0`
+    `state <> 'active' OR next_due_at IS NOT NULL`
+  }
+}
+
+Table review_attempts {
+  Note: '展示题目时就锁定当时的卡片版本和题面。自主温习也可没有计划。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  card_id uuid [not null]
+  card_version_id uuid [not null]
+  question text
+  started_at timestamptz [not null]
+  scheduled_for timestamptz
+  hint_used boolean [not null]
+  answer jsonb
+  answered_at timestamptz
+  outcome text
+  purged_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, card_id, started_at)
+  }
+
+  checks {
+    `answered_at IS NULL OR answered_at >= started_at`
+    `answered_at IS NULL OR answer IS NOT NULL OR purged_at IS NOT NULL`
+  }
+}
+
+Table practices {
+  Note: '一条行动可关联多本书。计划与实际结果分开。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  state text [not null]
+  next_followup_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  stopped_at timestamptz
+  deleted_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, state, next_followup_at)
+  }
+
+  checks {
+    `state IN ('planned','tried','reviewed','stopped')`
+  }
+}
+
+Table practice_events {
+  Note: '计划、实际尝试和每次回访分别留痕。首个计划事件由来源关系绑定当时的知识。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  practice_id uuid [not null]
+  seq integer [not null]
+  kind text [not null]
+  body jsonb
+  occurred_at timestamptz [not null]
+  created_at timestamptz [not null, default: `now()`]
+  purged_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, practice_id, seq) [unique]
+    (reader_id, practice_id, occurred_at)
+  }
+
+  checks {
+    `seq > 0`
+    `kind IN ('plan','amend','attempt','result','not_yet','postpone','stop')`
+    `seq <> 1 OR kind = 'plan'`
+  }
+}
+
+// 05   画像、伴读会话、推荐与提示词
+
+Table profile_items {
+  Note: '稳定的画像项。目标、背景与偏好可分别停用。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  kind text [not null]
+  created_at timestamptz [not null, default: `now()`]
+  disabled_at timestamptz
+  deleted_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, kind, disabled_at)
+  }
+}
+
+Table profile_versions {
+  Note: '只存本人填写或确认的版本。AI 未确认的观察进入草稿。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  item_id uuid [not null]
+  version_no integer [not null]
+  value jsonb
+  applicable_scope text
+  confirmed_at timestamptz [not null]
+  purged_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, item_id, version_no) [unique]
+  }
+
+  checks {
+    `version_no > 0`
+  }
+}
+
+Table threads {
+  Note: '讨论可限定在当前遍次，也可以由知识库发起跨书讨论。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  run_id uuid
+  scope text [not null]
+  created_at timestamptz [not null, default: `now()`]
+  closed_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, run_id, created_at)
+  }
+
+  checks {
+    `scope IN ('run','library')`
+    `(scope = 'run') = (run_id IS NOT NULL)`
+  }
+}
+
+Table messages {
+  Note: '按会话顺序保存本人和助手的发言。更正另留消息，历史出处固定。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  thread_id uuid [not null]
+  seq integer [not null]
+  speaker text [not null]
+  body text
+  state text [not null]
+  ai_run_id uuid
+  created_at timestamptz [not null, default: `now()`]
+  purged_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, thread_id, seq) [unique]
+    (reader_id, ai_run_id)
+  }
+
+  checks {
+    `seq > 0`
+    `speaker IN ('reader','assistant')`
+    `state IN ('partial','complete','interrupted')`
+  }
+}
+
+Table summaries {
+  Note: '可重建的增量摘要，标明覆盖范围。实际来源从关系表展开。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  thread_id uuid [not null]
+  from_seq integer [not null]
+  to_seq integer [not null]
+  ai_run_id uuid [not null]
+  body text
+  created_at timestamptz [not null, default: `now()`]
+  invalidated_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, thread_id, to_seq)
+  }
+
+  checks {
+    `from_seq > 0 AND to_seq >= from_seq`
+  }
+}
+
+Table recommendations {
+  Note: '每个候选单独一行。推荐或忽略都不会自动创建书架记录。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  ai_run_id uuid [not null]
+  rank_no integer [not null]
+  book_id uuid
+  title text [not null]
+  rationale text
+  decision text
+  library_book_id uuid
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, ai_run_id, rank_no) [unique]
+    (reader_id, created_at)
+  }
+
+  checks {
+    `rank_no > 0`
+  }
+}
+
+Table model_bindings {
+  Note: '管理员确认的网关别名、接收方和能力版本。更换实际接收方或向量规格要新增一行。'
+  id uuid [pk]
+  purpose text [not null]
+  alias text [not null]
+  revision integer [not null]
+  recipient text [not null]
+  dimensions integer
+  enabled boolean [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (purpose, alias, revision) [unique]
+    (purpose, id) [unique]
+  }
+
+  checks {
+    `revision > 0`
+    `dimensions IS NULL OR dimensions > 0`
+  }
+}
+
+Table model_defaults {
+  Note: '系统按用途给出的默认别名。不同能力独立配置。'
+  id uuid [pk]
+  purpose text [not null]
+  binding_id uuid [not null]
+
+  indexes {
+    purpose [unique]
+  }
+}
+
+Table model_preferences {
+  Note: '只存读者的覆盖项。若无匹配则回到管理员默认，再检查当前权限。'
+  reader_id uuid [not null]
+  purpose text [not null]
+  binding_id uuid [not null]
+
+  indexes {
+    (reader_id, purpose) [pk]
+  }
+}
+
+Table prompt_versions {
+  Note: '个人按场景编辑的提示词版本，系统模板随应用发布。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  scenario text [not null]
+  version_no integer [not null]
+  template text
+  created_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, scenario, version_no) [unique]
+  }
+
+  checks {
+    `version_no > 0`
+  }
+}
+
+Table ai_runs {
+  Note: '一次讨论或后台 AI 工作，与阅读遍次区分。长期只保留业务关联。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  thread_id uuid
+  scenario text [not null]
+  prompt_id uuid
+  template_revision text
+  state text [not null]
+  started_at timestamptz [not null]
+  finished_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, thread_id, id) [unique]
+    (reader_id, started_at)
+  }
+
+  checks {
+    `state IN ('pending','running','done','failed','cancelled','unknown')`
+  }
+}
+
+Table answer_feedback {
+  Note: '本人针对回答的分类反馈，随业务数据保留。'
+  reader_id uuid [not null]
+  message_id uuid [not null]
+  category text [not null]
+  updated_at timestamptz [not null]
+
+  indexes {
+    (reader_id, message_id) [pk]
+  }
+
+  checks {
+    `category IN ('helpful','source_error','irrelevant','spoiler')`
+  }
+}
+
+Table diagnostics {
+  Note: '仅允许诊断白名单字段，每次提问可有多条阶段统计。七天后过期并清理。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  ai_run_id uuid [not null]
+  step_no integer [not null]
+  stage text [not null]
+  binding_id uuid
+  elapsed_ms integer [not null]
+  in_tokens integer
+  out_tokens integer
+  candidate_count integer
+  selected_count integer
+  truncated boolean
+  error_code text
+  created_at timestamptz [not null, default: `now()`]
+  expires_at timestamptz [not null]
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, ai_run_id, step_no) [unique]
+    (reader_id, expires_at)
+  }
+
+  checks {
+    `elapsed_ms >= 0 AND step_no > 0`
+    `expires_at = created_at + interval '168 hours'`
+  }
+}
+
+// 06   精确来源、确认与授权
+
+Table sources {
+  Note: '每行恰好绑定一个真实的来源版本。来源一旦确立不得改指新版。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  note_version_id uuid
+  message_id uuid
+  card_version_id uuid
+  attempt_id uuid
+  event_id uuid
+  profile_version_id uuid
+  asset_id uuid
+  ocr_version_id uuid
+  summary_id uuid
+  searchable boolean [not null]
+  cross_book boolean [not null]
+  auth_epoch bigint [not null]
+  created_at timestamptz [not null, default: `now()`]
+  invalidated_at timestamptz
+  deleted_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, note_version_id) [unique]
+    (reader_id, message_id) [unique]
+    (reader_id, card_version_id) [unique]
+    (reader_id, attempt_id) [unique]
+    (reader_id, event_id) [unique]
+    (reader_id, profile_version_id) [unique]
+    (reader_id, asset_id) [unique]
+    (reader_id, ocr_version_id) [unique]
+    (reader_id, summary_id) [unique]
+  }
+
+  checks {
+    `num_nonnulls(note_version_id, message_id, card_version_id, attempt_id, event_id, profile_version_id, asset_id, ocr_version_id, summary_id) = 1`
+    `auth_epoch >= 0`
+  }
+}
+
+Table source_links {
+  Note: '方向为新内容指向依据。比如知识版本指向原话，计划事件指向知识版本。'
+  reader_id uuid [not null]
+  derived_id uuid [not null]
+  basis_id uuid [not null]
+  relation text [not null]
+  position integer [not null]
+  locator jsonb
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (reader_id, derived_id, basis_id, relation) [pk]
+    (reader_id, basis_id, derived_id)
+  }
+
+  checks {
+    `derived_id <> basis_id`
+    `position >= 0`
+    `relation IN ('basis','attachment','citation','related','summary','comparison')`
+  }
+}
+
+Table content_grants {
+  Note: '按具体材料、用途与接收方版本授权。可以限定为一次运行。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  source_id uuid [not null]
+  binding_id uuid [not null]
+  only_run_id uuid
+  granted_at timestamptz [not null]
+  expires_at timestamptz
+  revoked_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, source_id, id) [unique]
+    (reader_id, source_id, binding_id, revoked_at)
+  }
+
+  checks {
+    `expires_at IS NULL OR expires_at > granted_at`
+  }
+}
+
+Table run_inputs {
+  Note: '本步选择的历史材料与授权凭证。交付状态区分待发送、已响应、已取消和结果未知。'
+  reader_id uuid [not null]
+  ai_run_id uuid [not null]
+  step_no integer [not null]
+  source_id uuid [not null]
+  grant_id uuid [not null]
+  delivery text [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (reader_id, ai_run_id, step_no, source_id) [pk]
+    (reader_id, source_id, ai_run_id)
+  }
+
+  checks {
+    `step_no > 0`
+    `delivery IN ('pending','responded','cancelled','unknown')`
+  }
+}
+
+Table drafts {
+  Note: '知识、画像和实践草稿。用户确认后返回产物的来源标识。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  kind text [not null]
+  run_id uuid
+  ai_run_id uuid
+  target_card_id uuid
+  base_version_id uuid
+  payload jsonb
+  state text [not null]
+  result_id uuid
+  created_at timestamptz [not null, default: `now()`]
+  decided_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, result_id) [unique]
+    (reader_id, state, created_at)
+  }
+
+  checks {
+    `kind IN ('knowledge','profile','practice')`
+    `state IN ('pending','deferred','accepted','rejected','invalid')`
+    `(state = 'accepted') = (result_id IS NOT NULL)`
+    `(target_card_id IS NULL) = (base_version_id IS NULL)`
+    `kind = 'knowledge' OR target_card_id IS NULL`
+    `(state = 'accepted') IS FALSE OR decided_at IS NOT NULL`
+  }
+}
+
+Table draft_sources {
+  Note: '只列草稿使用的材料。确认时再验证，不直接视为正式引用。'
+  reader_id uuid [not null]
+  draft_id uuid [not null]
+  source_id uuid [not null]
+
+  indexes {
+    (reader_id, draft_id, source_id) [pk]
+    (reader_id, source_id)
+  }
+}
+
+// 07   可恢复任务、索引与幂等提交
+
+Table index_generations {
+  Note: '每人独立的索引代次。模型可为空，对应全文模式。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  binding_id uuid
+  generation integer [not null]
+  collection_name text [not null]
+  state text [not null]
+  watermark bigint
+  created_at timestamptz [not null, default: `now()`]
+  activated_at timestamptz
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, generation) [unique]
+    (reader_id, state)
+  }
+
+  checks {
+    `generation > 0`
+    `state IN ('building','paused','active','retired','failed','cancelled')`
+    `watermark IS NULL OR watermark >= 0`
+  }
+}
+
+Table projection_changes {
+  Note: '同一读者的索引变更序号。覆盖写入、撤权和清除。'
+  reader_id uuid [not null]
+  seq bigint [not null]
+  source_id uuid [not null]
+  operation text [not null]
+  auth_epoch bigint [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (reader_id, seq) [pk]
+    (reader_id, source_id, seq)
+  }
+
+  checks {
+    `seq > 0`
+    `operation IN ('upsert','remove','refresh')`
+    `auth_epoch >= 0`
+  }
+}
+
+Table jobs {
+  Note: '用户可见任务与断点。实际执行由 Oban 管理，进度不能依赖队列表的保留期。'
+  reader_id uuid [not null]
+  id uuid [not null]
+  kind text [not null]
+  dedup_key text [not null]
+  source_id uuid
+  generation_id uuid
+  ai_run_id uuid
+  state text [not null]
+  done_count bigint [not null]
+  total_count bigint
+  checkpoint jsonb
+  error_code text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null]
+
+  indexes {
+    (reader_id, id) [pk]
+    (reader_id, dedup_key) [unique]
+    (reader_id, state, updated_at)
+  }
+
+  checks {
+    `done_count >= 0`
+    `total_count IS NULL OR total_count >= done_count`
+    `state IN ('queued','running','pausing','paused','done','failed','unknown','cancelled')`
+  }
+}
+
+Table request_keys {
+  Note: '防止重放开始阅读、确认、作答和实践写入。仅存结果标识与请求摘要。'
+  reader_id uuid [not null]
+  operation text [not null]
+  request_key uuid [not null]
+  fingerprint text [not null]
+  result_id uuid
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (reader_id, operation, request_key) [pk]
+  }
+}
+
+// 外键按子表分组。无隐式级联删除，清理与撤权遵守资料生命周期。
+
+Ref: invitations.reader_id > accounts.id
+Ref: invitations.issuer_id > accounts.id
+
+Ref: login_sessions.reader_id > accounts.id
+
+Ref: audit_events.actor_id > accounts.id
+Ref: audit_events.subject_id > accounts.id
+
+Ref: editions.book_id > catalog_books.id
+
+Ref: library_books.reader_id > accounts.id
+Ref: library_books.book_id > catalog_books.id
+Ref: library_books.(reader_id, cover_id) > assets.(reader_id, id)
+
+Ref: reading_runs.reader_id > accounts.id
+Ref: reading_runs.(reader_id, library_book_id) > library_books.(reader_id, id)
+Ref: reading_runs.edition_id > editions.id
+
+Ref: reading_sessions.reader_id > accounts.id
+Ref: reading_sessions.(reader_id, run_id) > reading_runs.(reader_id, id)
+
+Ref: notes.reader_id > accounts.id
+Ref: notes.(reader_id, run_id) > reading_runs.(reader_id, id)
+Ref: notes.(reader_id, run_id, session_id) > reading_sessions.(reader_id, run_id, id)
+
+Ref: note_versions.reader_id > accounts.id
+Ref: note_versions.(reader_id, note_id) > notes.(reader_id, id)
+
+Ref: assets.reader_id > accounts.id
+Ref: assets.(reader_id, parent_id) > assets.(reader_id, id)
+
+Ref: ocr_versions.reader_id > accounts.id
+Ref: ocr_versions.(reader_id, asset_id) > assets.(reader_id, id)
+Ref: ocr_versions.(reader_id, ai_run_id) > ai_runs.(reader_id, id)
+
+Ref: cards.reader_id > accounts.id
+
+Ref: card_versions.reader_id > accounts.id
+Ref: card_versions.(reader_id, card_id) > cards.(reader_id, id)
+Ref: card_versions.(reader_id, run_id) > reading_runs.(reader_id, id)
+
+Ref: review_schedules.reader_id > accounts.id
+Ref: review_schedules.(reader_id, card_id) > cards.(reader_id, id)
+
+Ref: review_attempts.reader_id > accounts.id
+Ref: review_attempts.(reader_id, card_id) > cards.(reader_id, id)
+Ref: review_attempts.(reader_id, card_id, card_version_id) > card_versions.(reader_id, card_id, id)
+
+Ref: practices.reader_id > accounts.id
+
+Ref: practice_events.reader_id > accounts.id
+Ref: practice_events.(reader_id, practice_id) > practices.(reader_id, id)
+
+Ref: profile_items.reader_id > accounts.id
+
+Ref: profile_versions.reader_id > accounts.id
+Ref: profile_versions.(reader_id, item_id) > profile_items.(reader_id, id)
+
+Ref: threads.reader_id > accounts.id
+Ref: threads.(reader_id, run_id) > reading_runs.(reader_id, id)
+
+Ref: messages.reader_id > accounts.id
+Ref: messages.(reader_id, thread_id) > threads.(reader_id, id)
+Ref: messages.(reader_id, thread_id, ai_run_id) > ai_runs.(reader_id, thread_id, id)
+
+Ref: summaries.reader_id > accounts.id
+Ref: summaries.(reader_id, thread_id) > threads.(reader_id, id)
+Ref: summaries.(reader_id, thread_id, ai_run_id) > ai_runs.(reader_id, thread_id, id)
+
+Ref: recommendations.reader_id > accounts.id
+Ref: recommendations.(reader_id, ai_run_id) > ai_runs.(reader_id, id)
+Ref: recommendations.book_id > catalog_books.id
+Ref: recommendations.(reader_id, library_book_id) > library_books.(reader_id, id)
+
+Ref: model_preferences.reader_id > accounts.id
+
+Ref: prompt_versions.reader_id > accounts.id
+
+Ref: ai_runs.reader_id > accounts.id
+Ref: ai_runs.(reader_id, thread_id) > threads.(reader_id, id)
+Ref: ai_runs.(reader_id, prompt_id) > prompt_versions.(reader_id, id)
+
+Ref: answer_feedback.reader_id > accounts.id
+Ref: answer_feedback.(reader_id, message_id) > messages.(reader_id, id)
+
+Ref: diagnostics.reader_id > accounts.id
+Ref: diagnostics.(reader_id, ai_run_id) > ai_runs.(reader_id, id)
+Ref: diagnostics.binding_id > model_bindings.id
+
+Ref: sources.reader_id > accounts.id
+Ref: sources.(reader_id, note_version_id) > note_versions.(reader_id, id)
+Ref: sources.(reader_id, message_id) > messages.(reader_id, id)
+Ref: sources.(reader_id, card_version_id) > card_versions.(reader_id, id)
+Ref: sources.(reader_id, attempt_id) > review_attempts.(reader_id, id)
+Ref: sources.(reader_id, event_id) > practice_events.(reader_id, id)
+Ref: sources.(reader_id, profile_version_id) > profile_versions.(reader_id, id)
+Ref: sources.(reader_id, asset_id) > assets.(reader_id, id)
+Ref: sources.(reader_id, ocr_version_id) > ocr_versions.(reader_id, id)
+Ref: sources.(reader_id, summary_id) > summaries.(reader_id, id)
+
+Ref: source_links.reader_id > accounts.id
+Ref: source_links.(reader_id, derived_id) > sources.(reader_id, id)
+Ref: source_links.(reader_id, basis_id) > sources.(reader_id, id)
+
+Ref: content_grants.reader_id > accounts.id
+Ref: content_grants.(reader_id, source_id) > sources.(reader_id, id)
+Ref: content_grants.binding_id > model_bindings.id
+Ref: content_grants.(reader_id, only_run_id) > ai_runs.(reader_id, id)
+
+Ref: run_inputs.reader_id > accounts.id
+Ref: run_inputs.(reader_id, ai_run_id) > ai_runs.(reader_id, id)
+Ref: run_inputs.(reader_id, source_id) > sources.(reader_id, id)
+Ref: run_inputs.(reader_id, source_id, grant_id) > content_grants.(reader_id, source_id, id)
+
+Ref: drafts.reader_id > accounts.id
+Ref: drafts.(reader_id, run_id) > reading_runs.(reader_id, id)
+Ref: drafts.(reader_id, ai_run_id) > ai_runs.(reader_id, id)
+Ref: drafts.(reader_id, result_id) > sources.(reader_id, id)
+Ref: drafts.(reader_id, target_card_id, base_version_id) > card_versions.(reader_id, card_id, id)
+
+Ref: draft_sources.reader_id > accounts.id
+Ref: draft_sources.(reader_id, draft_id) > drafts.(reader_id, id)
+Ref: draft_sources.(reader_id, source_id) > sources.(reader_id, id)
+
+Ref: index_generations.reader_id > accounts.id
+Ref: index_generations.binding_id > model_bindings.id
+
+Ref: projection_changes.reader_id > accounts.id
+Ref: projection_changes.(reader_id, source_id) > sources.(reader_id, id)
+
+Ref: jobs.reader_id > accounts.id
+Ref: jobs.(reader_id, source_id) > sources.(reader_id, id)
+Ref: jobs.(reader_id, generation_id) > index_generations.(reader_id, id)
+Ref: jobs.(reader_id, ai_run_id) > ai_runs.(reader_id, id)
+
+Ref: request_keys.reader_id > accounts.id
+
+Ref: model_defaults.(purpose, binding_id) > model_bindings.(purpose, id)
+Ref: model_preferences.(purpose, binding_id) > model_bindings.(purpose, id)

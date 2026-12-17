@@ -8,7 +8,7 @@ AI 驱动的个人阅读与成长平台。个性化荐书、深度伴读、知�
 
 首版分两台服务器部署。A 机运行 AfterRead 和阅读数据服务，B 机独立运行 LiteLLM Proxy。管理员在 LiteLLM 中配置供应商和模型，掩卷通过 API 调用，读者按用途选择可用模型。原型中的供应商管理页仅保留为早期设计示例。
 
-[技术架构设计总稿](docs/architecture.md) · [数据库设计](docs/database.md) · [双机部署与恢复](docs/deployment.md) · [系统拓扑图](docs/diagrams/deployment.svg)
+[技术架构设计总稿](docs/architecture.md) · [数据库设计](docs/database.md) · [API 设计](docs/api.md) · [双机部署与恢复](docs/deployment.md) · [系统拓扑图](docs/diagrams/deployment.svg)
 
 ![掩卷首页，继续阅读《长安的荔枝》](docs/prototype/preview/01-今日.png)
 
@@ -31,6 +31,7 @@ AI 驱动的个人阅读与成长平台。个性化荐书、深度伴读、知�
 | 最新产品范围、核心规则和验收情境 | [当前产品说明](docs/product.md) |
 | 系统架构、代码组织、数据管理与跨机职责 | [技术架构设计总稿](docs/architecture.md) |
 | 重读时如何修订知识、保留旧答案和行动依据 | [数据库设计与生命周期](docs/database.md) · [核心关系图](docs/diagrams/reading-erd.svg) · [完整表结构](docs/database/afterread.dbml) |
+| 前后端如何联调、AI 断线如何恢复、草稿如何确认 | [API 评审稿](docs/api.md) · [伴读时序图](docs/diagrams/companion-api.svg) · [OpenAPI 文件](docs/api/openapi.yaml) |
 | 容器、资源预算、备份恢复和版本回退 | [双机部署评审稿](docs/deployment.md) |
 | 如何邀请成员、找回账号和隔离不同读者的资料 | [内置账号与书房权限设计](docs/superpowers/specs/2026-12-16-account-access-design.md) |
 | 阅读工作区如何速记、整理知识、导出 Markdown 和展示 AI 回答 | [React 前端与混合编辑设计](docs/superpowers/specs/2026-12-16-frontend-design.md) |

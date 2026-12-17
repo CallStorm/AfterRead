@@ -637,10 +637,14 @@ Table ai_runs {
   id uuid [not null]
   thread_id uuid
   scenario text [not null]
+  binding_id uuid
+  initial_note_version_id uuid
+  attempt_id uuid
   prompt_id uuid
   template_revision text
   state text [not null]
   started_at timestamptz [not null]
+  lease_expires_at timestamptz
   finished_at timestamptz
 
   indexes {
@@ -651,6 +655,10 @@ Table ai_runs {
 
   checks {
     `state IN ('pending','running','done','failed','cancelled','unknown')`
+    `thread_id IS NULL OR binding_id IS NOT NULL`
+    `(scenario = 'compare') = (initial_note_version_id IS NOT NULL)`
+    `(scenario = 'review_feedback') = (attempt_id IS NOT NULL)`
+    `state <> 'running' OR lease_expires_at IS NOT NULL`
   }
 }
 
@@ -782,6 +790,23 @@ Table content_grants {
 
   checks {
     `expires_at IS NULL OR expires_at > granted_at`
+  }
+}
+
+Table run_source_choices {
+  Note: '本次主动选择或排除的材料。排除同时约束检索、摘要和工具。选择本身不构成授权。'
+  reader_id uuid [not null]
+  ai_run_id uuid [not null]
+  source_id uuid [not null]
+  choice text [not null]
+
+  indexes {
+    (reader_id, ai_run_id, source_id) [pk]
+    (reader_id, source_id, ai_run_id)
+  }
+
+  checks {
+    `choice IN ('selected','excluded')`
   }
 }
 
@@ -1023,6 +1048,9 @@ Ref: prompt_versions.reader_id > accounts.id
 
 Ref: ai_runs.reader_id > accounts.id
 Ref: ai_runs.(reader_id, thread_id) > threads.(reader_id, id)
+Ref: ai_runs.binding_id > model_bindings.id
+Ref: ai_runs.(reader_id, initial_note_version_id) > note_versions.(reader_id, id)
+Ref: ai_runs.(reader_id, attempt_id) > review_attempts.(reader_id, id)
 Ref: ai_runs.(reader_id, prompt_id) > prompt_versions.(reader_id, id)
 
 Ref: answer_feedback.reader_id > accounts.id
@@ -1051,6 +1079,10 @@ Ref: content_grants.reader_id > accounts.id
 Ref: content_grants.(reader_id, source_id) > sources.(reader_id, id)
 Ref: content_grants.binding_id > model_bindings.id
 Ref: content_grants.(reader_id, only_run_id) > ai_runs.(reader_id, id)
+
+Ref: run_source_choices.reader_id > accounts.id
+Ref: run_source_choices.(reader_id, ai_run_id) > ai_runs.(reader_id, id)
+Ref: run_source_choices.(reader_id, source_id) > sources.(reader_id, id)
 
 Ref: run_inputs.reader_id > accounts.id
 Ref: run_inputs.(reader_id, ai_run_id) > ai_runs.(reader_id, id)

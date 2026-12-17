@@ -1,0 +1,3835 @@
+openapi: 3.1.1
+info:
+  title: 掩卷 · AfterRead PC API
+  version: 0.1.0
+  description: A 机同源接口评审稿，未部署。所有正文示例都是虚构的。/api/v1 仅为相对路径，不在公共工具中填入私人资料。
+servers:
+- {url: /api/v1}
+security:
+- {sessionCookie: []}
+tags:
+- {name: 账号, description: 内置账号、个人会话、邀请与成员管理。}
+- {name: 书房, description: 推荐、想读、书架、阅读任务和进度。reading_id 对应 reading_runs.id。}
+- {name: 速记与图片, description: 保存文字和图片不触发模型调用。识别与个人纠错单独进行。}
+- {name: 伴读, description: 从本人会话构造模型输入。请求字段采用下划线，事件沿用 AG-UI 命名。}
+- {name: 检索与授权, description: 出处固定到具体版本，检索与模型使用分开管理。}
+- {name: 整理与知识, description: 草稿只有经本人确认才产生长期知识、画像或实践。}
+- {name: 温习与实践, description: 题面、当前日程与历史答案分开。实践按事件追加。}
+- {name: 学习与模型, description: 掌握个人画像、模板和已核准的 LiteLLM 用途。}
+- {name: 任务, description: 本人任务进度、续建与导出。所有任务回到资料本身检查实时权限。}
+paths:
+
+  /session:
+    get:
+      tags: [账号]
+      operationId: getSession
+      summary: 读取本人会话或初始化匿名防伪令牌
+      security: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Session'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [账号]
+      operationId: login
+      summary: 登录并轮换会话
+      description: 同源调用，要求匿名防伪令牌。限流并禁用自动重试。敏感响应仅展示一次。
+      security: []
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Login'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Session'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [账号]
+      operationId: logout
+      summary: 退出当前会话
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      responses:
+        '204': {description: 操作完成，无正文}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /activations:
+    post:
+      tags: [账号]
+      operationId: activateAccount
+      summary: 使用一次性邀请激活账号
+      description: 同源调用，要求匿名防伪令牌。限流并禁用自动重试。敏感响应仅展示一次。
+      security: []
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Activate'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecoveryCode'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /recoveries:
+    post:
+      tags: [账号]
+      operationId: recoverAccount
+      summary: 消费恢复码，设置新密码并换发恢复码
+      description: 同源调用，要求匿名防伪令牌。限流并禁用自动重试。敏感响应仅展示一次。
+      security: []
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Recover'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecoveryCode'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /me/password:
+    post:
+      tags: [账号]
+      operationId: changePassword
+      summary: 修改密码并撤销全部会话
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PasswordChange'}
+      responses:
+        '204': {description: 操作完成，无正文}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /me/recovery-code:
+    post:
+      tags: [账号]
+      operationId: rotateRecoveryCode
+      summary: 本人重新验证后换发恢复码
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [current_password]
+              properties:
+                current_password: {type: string, minLength: 1, writeOnly: true}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecoveryCode'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /me/sessions:
+    get:
+      tags: [账号]
+      operationId: listSessions
+      summary: 查看本人登录设备
+      parameters:
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DevicePage'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /me/sessions/{session_id}:
+    delete:
+      tags: [账号]
+      operationId: revokeSession
+      summary: 撤销本人指定会话
+      parameters:
+      - {$ref: '#/components/parameters/session_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      responses:
+        '204': {description: 操作完成，无正文}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /admin/members:
+    get:
+      tags: [账号]
+      operationId: listMembers
+      summary: 管理员查看成员状态
+      parameters:
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MemberPage'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /admin/invitations:
+    post:
+      tags: [账号]
+      operationId: inviteMember
+      summary: 管理员创建待激活账号并签发一次性邀请
+      description: 令牌不支持重放。丢失时先撤销旧邀请，再为未激活的同名账号换发。
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [login_name]
+              properties:
+                login_name: {type: string, minLength: 1}
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [invitation_id, account_id, invitation_token, expires_at]
+                properties:
+                  invitation_id: {type: string, format: uuid}
+                  account_id: {type: string, format: uuid}
+                  invitation_token: {type: string, minLength: 1}
+                  expires_at: {type: string, format: date-time}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /admin/invitations/{invitation_id}:
+    delete:
+      tags: [账号]
+      operationId: revokeInvitation
+      summary: 管理员撤销未消费的邀请
+      parameters:
+      - {$ref: '#/components/parameters/invitation_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      responses:
+        '204': {description: 操作完成，无正文}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /admin/members/{member_id}/actions:
+    post:
+      tags: [账号]
+      operationId: manageMember
+      summary: 管理员停用、启用成员或撤销其全部会话
+      description: 禁止停用最后一名有效管理员，无读取成员书房或替其设置密码的能力。
+      parameters:
+      - {$ref: '#/components/parameters/member_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action]
+              properties:
+                action: {type: string, enum: [disable, enable, revoke_sessions]}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Member'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /catalog/search:
+    post:
+      tags: [书房]
+      operationId: searchEditions
+      summary: 通过书名、作者或 ISBN 查找版本
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [query]
+              properties:
+                query: {type: string, minLength: 1}
+                cursor: {type: string, minLength: 1}
+                limit: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EditionPage'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /recommendations:
+    get:
+      tags: [书房]
+      operationId: listRecommendations
+      summary: 读取本人已生成的荐书理由
+      parameters:
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecommendationPage'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /recommendations/{recommendation_id}/ignore:
+    post:
+      tags: [书房]
+      operationId: ignoreRecommendation
+      summary: 忽略一项推荐
+      parameters:
+      - {$ref: '#/components/parameters/recommendation_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      responses:
+        '204': {description: 操作完成，无正文}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /books:
+    get:
+      tags: [书房]
+      operationId: listBooks
+      summary: 按书架条目去重列出全部书或指定状态
+      parameters:
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      - {$ref: '#/components/parameters/q_shelf'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BookPage'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [书房]
+      operationId: addBook
+      summary: 手工或从推荐加入想读
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BookInput'}
+            example: {title: 长安的荔枝, authors: [马伯庸]}
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Book'}
+              example:
+                book_id: 00000000-0000-4000-8000-000000000001
+                title: 长安的荔枝
+                authors: [马伯庸]
+                wanted: true
+                archived: false
+                revision: b1
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /books/{book_id}:
+    get:
+      tags: [书房]
+      operationId: getBook
+      summary: 读取书架条目
+      parameters:
+      - {$ref: '#/components/parameters/book_id'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Book'}
+        default: {$ref: '#/components/responses/Problem'}
+    put:
+      tags: [书房]
+      operationId: replaceBook
+      summary: 更新个人书名、封面、目标或归档状态
+      parameters:
+      - {$ref: '#/components/parameters/book_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_revision, title, archived]
+              properties:
+                expected_revision: {type: string, minLength: 1}
+                title: {type: string, minLength: 1}
+                authors:
+                  type: array
+                  items: {type: string, minLength: 1}
+                catalog_book_id: {type: string, format: uuid}
+                cover_asset_id: {type: string, format: uuid}
+                goal: {type: string, minLength: 1}
+                archived: {type: boolean}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Book'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [书房]
+      operationId: removeBook
+      summary: 本人确认后移除书架条目并处理关联资料
+      parameters:
+      - {$ref: '#/components/parameters/book_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      responses:
+        '204': {description: 操作完成，无正文}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /books/{book_id}/readings:
+    get:
+      tags: [书房]
+      operationId: listReadings
+      summary: 列出这本书的每一遍阅读
+      parameters:
+      - {$ref: '#/components/parameters/book_id'}
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReadingPage'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [书房]
+      operationId: startReading
+      summary: 开始第一遍或重读
+      description: 只在显式传入本人同书正在读的遍次时才原子暂停它。否则有活跃遍次则返回 READING_ACTIVE。
+      parameters:
+      - {$ref: '#/components/parameters/book_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                goal: {type: string, minLength: 1}
+                edition_id: {type: string, format: uuid}
+                edition_label: {type: string, minLength: 1}
+                pause_reading_id: {type: string, format: uuid}
+            example: {goal: 想知道我会怎样判断一件很难的任务}
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Reading'}
+              example:
+                reading_id: 00000000-0000-4000-8000-000000000002
+                book_id: 00000000-0000-4000-8000-000000000001
+                run_no: 2
+                state: reading
+                started_at: '2026-12-17T13:00:00+08:00'
+                revision: r2
+                goal: 想知道我会怎样判断一件很难的任务
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /readings/{reading_id}:
+    get:
+      tags: [书房]
+      operationId: getReading
+      summary: 继续本遍阅读，不混入旧结论
+      parameters:
+      - {$ref: '#/components/parameters/reading_id'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Reading'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /readings/{reading_id}/state:
+    post:
+      tags: [书房]
+      operationId: transitionReading
+      summary: 暂停、继续、完成或结束本遍
+      parameters:
+      - {$ref: '#/components/parameters/reading_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_revision, state]
+              properties:
+                expected_revision: {type: string, minLength: 1}
+                state: {type: string, enum: [reading, paused, finished, stopped]}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Reading'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /readings/{reading_id}/sessions:
+    get:
+      tags: [书房]
+      operationId: listFootprints
+      summary: 列出本遍阅读足迹
+      parameters:
+      - {$ref: '#/components/parameters/reading_id'}
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FootprintPage'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [书房]
+      operationId: saveProgress
+      summary: 只记进度或补记一次阅读
+      parameters:
+      - {$ref: '#/components/parameters/reading_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [occurred_at]
+              properties:
+                occurred_at: {type: string, format: date-time}
+                minutes: {type: integer, minimum: 0}
+                location: {type: string, minLength: 1}
+                progress_pct: {type: number, minimum: 0, maximum: 100}
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Footprint'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /assets:
+    post:
+      tags: [速记与图片]
+      operationId: reserveAsset
+      summary: 为单个文件登记待上传对象
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssetInput'}
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Asset'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /assets/{asset_id}/content:
+    put:
+      tags: [速记与图片]
+      operationId: uploadAsset
+      summary: 传入文件原始字节，校验成功后标记就绪
+      description: PUT 上传路径绑定不可变摘要，超时先查状态。相同内容重复上传返回已有状态，不允许覆盖原对象。
+      parameters:
+      - {$ref: '#/components/parameters/asset_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema: {type: string, format: binary}
+          image/jpeg:
+            schema: {type: string, format: binary}
+          image/webp:
+            schema: {type: string, format: binary}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Asset'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+    get:
+      tags: [速记与图片]
+      operationId: readAsset
+      summary: 鉴权后读取原图或缩略图
+      parameters:
+      - {$ref: '#/components/parameters/asset_id'}
+      - {$ref: '#/components/parameters/q_variant'}
+      responses:
+        '204':
+          description: 操作完成，无正文
+          content:
+            image/png:
+              schema: {type: string, format: binary}
+            image/jpeg:
+              schema: {type: string, format: binary}
+            image/webp:
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /assets/{asset_id}:
+    get:
+      tags: [速记与图片]
+      operationId: getAsset
+      summary: 核对上传状态和摘要
+      parameters:
+      - {$ref: '#/components/parameters/asset_id'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Asset'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [速记与图片]
+      operationId: deleteAsset
+      summary: 删除原件前核对引用并清理派生内容
+      parameters:
+      - {$ref: '#/components/parameters/asset_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      responses:
+        '204': {description: 操作完成，无正文}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /assets/{asset_id}/recognitions:
+    get:
+      tags: [速记与图片]
+      operationId: listRecognitions
+      summary: 查看识别文字和人工校正版本
+      parameters:
+      - {$ref: '#/components/parameters/asset_id'}
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecognitionPage'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [速记与图片]
+      operationId: recognizeAsset
+      summary: 明确同意后为一张图启动一次识别
+      description: 绑定指定原图的来源与视觉用途。服务端在同一事务内创建运行、一次性授权和任务。
+      parameters:
+      - {$ref: '#/components/parameters/asset_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [source_id, binding_id, consent]
+              properties:
+                source_id: {type: string, format: uuid}
+                binding_id: {type: string, format: uuid}
+                consent: {type: string, const: once}
+            example:
+              source_id: 00000000-0000-4000-8000-000000000004
+              binding_id: 00000000-0000-4000-8000-000000000005
+              consent: once
+      responses:
+        '202':
+          description: 任务已受理
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Job'}
+              example:
+                job_id: 00000000-0000-4000-8000-000000000006
+                kind: recognition
+                state: queued
+                done_count: 0
+                allowed_actions: [cancel]
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /assets/{asset_id}/corrections:
+    post:
+      tags: [速记与图片]
+      operationId: correctRecognition
+      summary: 保留原识别版本并追加手动校正
+      parameters:
+      - {$ref: '#/components/parameters/asset_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [base_version_id, text]
+              properties:
+                base_version_id: {type: string, format: uuid}
+                text: {type: string, minLength: 1}
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Recognition'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /notes:
+    get:
+      tags: [速记与图片]
+      operationId: listNotes
+      summary: 按本遍和稍后思考标记筛选记录
+      parameters:
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      - {$ref: '#/components/parameters/q_reading_id'}
+      - {$ref: '#/components/parameters/q_think_later'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotePage'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /readings/{reading_id}/notes:
+    post:
+      tags: [速记与图片]
+      operationId: createNote
+      summary: 保存一条记录，可以只有截图
+      parameters:
+      - {$ref: '#/components/parameters/reading_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NoteInput'}
+            example:
+              kind: image
+              think_later: true
+              asset_ids: [00000000-0000-4000-8000-000000000003]
+              location: 第 86 页
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Note'}
+              example:
+                kind: image
+                think_later: true
+                asset_ids: [00000000-0000-4000-8000-000000000003]
+                location: 第 86 页
+                reading_id: 00000000-0000-4000-8000-000000000002
+                note_id: 00000000-0000-4000-8000-000000000007
+                version_id: 00000000-0000-4000-8000-000000000008
+                version_no: 1
+                source_id: 00000000-0000-4000-8000-000000000009
+                created_at: '2026-12-17T13:00:00+08:00'
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /notes/{note_id}:
+    get:
+      tags: [速记与图片]
+      operationId: getNote
+      summary: 打开当前有效记录
+      parameters:
+      - {$ref: '#/components/parameters/note_id'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Note'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [速记与图片]
+      operationId: deleteNote
+      summary: 删除记录，停用历史检索及派生引用
+      parameters:
+      - {$ref: '#/components/parameters/note_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      responses:
+        '204': {description: 操作完成，无正文}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /notes/{note_id}/versions:
+    get:
+      tags: [速记与图片]
+      operationId: listNoteVersions
+      summary: 查看本人记录的历次修订
+      parameters:
+      - {$ref: '#/components/parameters/note_id'}
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotePage'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [速记与图片]
+      operationId: reviseNote
+      summary: 编辑正文或补上已重试的图片
+      parameters:
+      - {$ref: '#/components/parameters/note_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NoteRevision'}
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Note'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /notes/{note_id}/think-later:
+    put:
+      tags: [速记与图片]
+      operationId: setThinkLater
+      summary: 单独修改稍后思考标记
+      parameters:
+      - {$ref: '#/components/parameters/note_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled]
+              properties:
+                enabled: {type: boolean}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Note'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /threads:
+    get:
+      tags: [伴读]
+      operationId: listThreads
+      summary: 查看本人讨论
+      parameters:
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      - {$ref: '#/components/parameters/q_reading_id'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ThreadPage'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [伴读]
+      operationId: openThread
+      summary: 为本遍或本人书房新建讨论
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+                additionalProperties: false
+                required: [scope, reading_id]
+                properties:
+                  scope: {type: string, const: run}
+                  reading_id: {type: string, format: uuid}
+              - type: object
+                additionalProperties: false
+                required: [scope]
+                properties:
+                  scope: {type: string, const: library}
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Thread'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /threads/{thread_id}/messages:
+    get:
+      tags: [伴读]
+      operationId: listMessages
+      summary: 重新加载会话，标明未完成消息
+      parameters:
+      - {$ref: '#/components/parameters/thread_id'}
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MessagePage'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /threads/{thread_id}/runs:
+    post:
+      tags: [伴读]
+      operationId: prepareRun
+      summary: 保存问题并为本次讨论建立待执行记录
+      description: 仅在当前账号、用途、资料和防剧透条件通过后记录。此步不发起推理，重放返回同一运行的最新状态。
+      parameters:
+      - {$ref: '#/components/parameters/thread_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RunInput'}
+            example:
+              scenario: compare
+              question: 我想先做一个小试验。请对照我选中的原卡，整理成修订草稿。
+              binding_id: 00000000-0000-4000-8000-000000000013
+              initial_note_version_id: 00000000-0000-4000-8000-000000000029
+              selected_source_ids: [00000000-0000-4000-8000-000000000014, 00000000-0000-4000-8000-000000000028]
+              consent: once
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AiRun'}
+              example:
+                ai_run_id: 00000000-0000-4000-8000-000000000011
+                thread_id: 00000000-0000-4000-8000-000000000010
+                state: pending
+                scenario: compare
+                question_message_id: 00000000-0000-4000-8000-000000000012
+                draft_ids: []
+                recommendation_ids: []
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /ai-runs/{ai_run_id}/stream:
+    post:
+      tags: [伴读]
+      operationId: streamRun
+      summary: 仅一次启动待执行运行，并接收 AG-UI 事件
+      description: 原子更新 pending 到 running。仅获胜的请求可启动推理，重复请求返回 409 RUN_ALREADY_STARTED。流开始前返回 HTTP 错误，开始后仅发送 RUN_ERROR 或断流。客户端断线只查状态，禁止自动重发。
+      parameters:
+      - {$ref: '#/components/parameters/ai_run_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      responses:
+        '204':
+          description: 操作完成，无正文
+          content:
+            text/event-stream:
+              schema: {type: string}
+              x-data-schema: {$ref: '#/components/schemas/ReadingEvent'}
+              examples:
+                complete:
+                  summary: 获得草稿，等待本人确认
+                  value: |+
+                    data: {"type":"RUN_STARTED","threadId":"00000000-0000-4000-8000-000000000010","runId":"00000000-0000-4000-8000-000000000011"}
+
+                    data: {"type":"CUSTOM","name":"afterread.progress","value":{"stage":"lookup","round":1,"matched":1}}
+
+                    data: {"type":"TEXT_MESSAGE_START","messageId":"00000000-0000-4000-8000-000000000015","role":"assistant"}
+
+                    data: {"type":"TEXT_MESSAGE_CONTENT","messageId":"00000000-0000-4000-8000-000000000015","delta":"你提出先做小试验。什么结果会让你改变计划？"}
+
+                    data: {"type":"TEXT_MESSAGE_END","messageId":"00000000-0000-4000-8000-000000000015"}
+
+                    data: {"type":"CUSTOM","name":"afterread.citation","value":{"messageId":"00000000-0000-4000-8000-000000000015","sourceId":"00000000-0000-4000-8000-000000000014","kind":"reference"}}
+
+                    data: {"type":"CUSTOM","name":"afterread.draft","value":{"draftId":"00000000-0000-4000-8000-000000000016","kind":"knowledge"}}
+
+                    data: {"type":"RUN_FINISHED","threadId":"00000000-0000-4000-8000-000000000010","runId":"00000000-0000-4000-8000-000000000011"}
+
+                failed:
+                  summary: 生成中断，结果待核实
+                  value: |+
+                    data: {"type":"RUN_STARTED","threadId":"00000000-0000-4000-8000-000000000010","runId":"00000000-0000-4000-8000-000000000011"}
+
+                    data: {"type":"TEXT_MESSAGE_START","messageId":"00000000-0000-4000-8000-000000000015","role":"assistant"}
+
+                    data: {"type":"TEXT_MESSAGE_CONTENT","messageId":"00000000-0000-4000-8000-000000000015","delta":"你提出先做小试验。什么结果会让你改变计划？"}
+
+                    data: {"type":"RUN_ERROR","message":"生成中断，请查看已保存的部分。","code":"UPSTREAM_UNKNOWN"}
+
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /ai-runs/{ai_run_id}:
+    get:
+      tags: [伴读]
+      operationId: getRun
+      summary: 断线后读取当前状态、已保存回答和草稿
+      parameters:
+      - {$ref: '#/components/parameters/ai_run_id'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AiRun'}
+              example:
+                ai_run_id: 00000000-0000-4000-8000-000000000011
+                thread_id: 00000000-0000-4000-8000-000000000010
+                state: done
+                scenario: compare
+                question_message_id: 00000000-0000-4000-8000-000000000012
+                draft_ids: [00000000-0000-4000-8000-000000000016]
+                recommendation_ids: []
+                answer:
+                  message_id: 00000000-0000-4000-8000-000000000015
+                  thread_id: 00000000-0000-4000-8000-000000000010
+                  seq: 2
+                  speaker: assistant
+                  state: complete
+                  created_at: '2026-12-17T13:00:00+08:00'
+                  body: 你提出先做小试验。什么结果会让你改变计划？
+                  ai_run_id: 00000000-0000-4000-8000-000000000011
+                  citations:
+                  - {source_id: 00000000-0000-4000-8000-000000000014, kind: reference}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /ai-runs/{ai_run_id}/cancel:
+    post:
+      tags: [伴读]
+      operationId: cancelRun
+      summary: 请求停止本次生成，拒绝迟到写回
+      parameters:
+      - {$ref: '#/components/parameters/ai_run_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AiRun'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /messages/{message_id}/details:
+    get:
+      tags: [伴读]
+      operationId: getAnswerDetails
+      summary: 核对回答依据和七天内诊断
+      parameters:
+      - {$ref: '#/components/parameters/message_id'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AnswerDetails'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /messages/{message_id}/feedback:
+    put:
+      tags: [伴读]
+      operationId: rateAnswer
+      summary: 记录本人对助手回答的反馈
+      parameters:
+      - {$ref: '#/components/parameters/message_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [category]
+              properties:
+                category: {type: string, enum: [helpful, source_error, irrelevant, spoiler]}
+      responses:
+        '204': {description: 操作完成，无正文}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /sources/{source_id}:
+    get:
+      tags: [检索与授权]
+      operationId: getSource
+      summary: 回到原始版本并重新核验权限
+      parameters:
+      - {$ref: '#/components/parameters/source_id'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Source'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /sources/{source_id}/visibility:
+    put:
+      tags: [检索与授权]
+      operationId: setSourceVisibility
+      summary: 设置站内检索与跨书范围
+      parameters:
+      - {$ref: '#/components/parameters/source_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_revision, searchable, cross_book]
+              properties:
+                expected_revision: {type: string, minLength: 1}
+                searchable: {type: boolean}
+                cross_book: {type: boolean}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Source'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /search:
+    post:
+      tags: [检索与授权]
+      operationId: findHistory
+      summary: 在本人授权范围检索历史
+      description: 精确查询与站内关键词查询不调用外部模型。混合检索失败注明降级仅全文。
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              description: 请求混合检索时先展示查询将交给的嵌入模型。
+              type: object
+              additionalProperties: false
+              required: [query, mode]
+              properties:
+                query: {type: string, minLength: 1}
+                mode: {type: string, enum: [exact, bm25, hybrid]}
+                reading_id: {type: string, format: uuid}
+                cursor: {type: string, minLength: 1}
+                limit: {type: integer, minimum: 1, maximum: 100, default: 20}
+                embedding_binding_id: {type: string, format: uuid}
+                consent: {type: string, const: once}
+              if:
+                properties:
+                  mode: {const: hybrid}
+              then: {required: [embedding_binding_id, consent]}
+              else:
+                not:
+                  anyOf:
+                  - {required: [embedding_binding_id]}
+                  - {required: [consent]}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SearchResults'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /grants:
+    get:
+      tags: [检索与授权]
+      operationId: listGrants
+      summary: 列出本人材料的模型使用授权
+      parameters:
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      - {$ref: '#/components/parameters/q_source_id'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GrantPage'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [检索与授权]
+      operationId: grantSources
+      summary: 明确授权具体版本给指定用途和接收方
+      description: 整批核验，任一项失效则整批不生效。单次授权随伴读或识别请求创建，不能通过本接口扩大。
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [source_ids, binding_id]
+              properties:
+                source_ids:
+                  type: array
+                  items: {type: string, format: uuid}
+                  uniqueItems: true
+                  minItems: 1
+                binding_id: {type: string, format: uuid}
+                expires_at: {type: string, format: date-time}
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [grants]
+                properties:
+                  grants:
+                    type: array
+                    items: {$ref: '#/components/schemas/Grant'}
+                    minItems: 1
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /grants/{grant_id}:
+    delete:
+      tags: [检索与授权]
+      operationId: revokeGrant
+      summary: 撤回该项模型使用授权，保留本人原文
+      parameters:
+      - {$ref: '#/components/parameters/grant_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      responses:
+        '204': {description: 操作完成，无正文}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /drafts:
+    get:
+      tags: [整理与知识]
+      operationId: listDrafts
+      summary: 读取本人待审建议或已处理记录
+      parameters:
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      - {$ref: '#/components/parameters/q_reading_id'}
+      - {$ref: '#/components/parameters/q_state'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DraftPage'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [整理与知识]
+      operationId: createDraft
+      summary: 无需模型，手动创建待审草稿
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [content]
+              properties:
+                reading_id: {type: string, format: uuid}
+                content: {$ref: '#/components/schemas/DraftContent'}
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Draft'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /drafts/{draft_id}:
+    get:
+      tags: [整理与知识]
+      operationId: getDraft
+      summary: 读取草稿与基础版本
+      parameters:
+      - {$ref: '#/components/parameters/draft_id'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Draft'}
+              example:
+                draft_id: 00000000-0000-4000-8000-000000000016
+                reading_id: 00000000-0000-4000-8000-000000000002
+                state: pending
+                revision: d1
+                content:
+                  kind: knowledge
+                  mode: revise
+                  target_card_id: 00000000-0000-4000-8000-000000000017
+                  base_version_id: 00000000-0000-4000-8000-000000000018
+                  title: 先验证最不确定的环节
+                  doc:
+                    type: doc
+                    content:
+                    - type: paragraph
+                      content:
+                      - {type: text, text: 承诺交付前，先用一次小试验核对最不确定的环节。}
+                  source_ids: [00000000-0000-4000-8000-000000000014]
+                  change_reason: 重读后，补上如何验证路线可行。
+                  review_question: 面对陌生的交付任务，你如何做判断？
+        default: {$ref: '#/components/responses/Problem'}
+    put:
+      tags: [整理与知识]
+      operationId: editDraft
+      summary: 保存编辑或在对照后更新基础版本
+      parameters:
+      - {$ref: '#/components/parameters/draft_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Decision'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Draft'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /drafts/{draft_id}/state:
+    post:
+      tags: [整理与知识]
+      operationId: setDraftState
+      summary: 搁置、恢复或拒绝草稿
+      parameters:
+      - {$ref: '#/components/parameters/draft_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_revision, state]
+              properties:
+                expected_revision: {type: string, minLength: 1}
+                state: {type: string, enum: [deferred, pending, rejected]}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Draft'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /drafts/{draft_id}/confirm:
+    post:
+      tags: [整理与知识]
+      operationId: confirmDraft
+      summary: 本人确认最终内容并一次性入库
+      description: 相同决定重放返回原结果。已确认但内容不同返回 DRAFT_ALREADY_DECIDED。目标卡有新版本返回 CARD_VERSION_CONFLICT，不自动覆盖。
+      parameters:
+      - {$ref: '#/components/parameters/draft_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Decision'}
+            examples:
+              revise:
+                summary: 修订原卡
+                value:
+                  expected_revision: d1
+                  content:
+                    kind: knowledge
+                    mode: revise
+                    target_card_id: 00000000-0000-4000-8000-000000000017
+                    base_version_id: 00000000-0000-4000-8000-000000000018
+                    title: 先验证最不确定的环节
+                    doc:
+                      type: doc
+                      content:
+                      - type: paragraph
+                        content:
+                        - {type: text, text: 承诺交付前，先用一次小试验核对最不确定的环节。}
+                    source_ids: [00000000-0000-4000-8000-000000000014]
+                    change_reason: 重读后，补上如何验证路线可行。
+                    review_question: 面对陌生的交付任务，你如何做判断？
+              create:
+                summary: 同一草稿改选另建，两个示例互斥
+                value:
+                  expected_revision: d1
+                  content:
+                    kind: knowledge
+                    mode: create
+                    title: 让协作方参与小试验
+                    doc:
+                      type: doc
+                      content:
+                      - type: paragraph
+                        content:
+                        - {type: text, text: 请协作方先约定试验成功的标准。}
+                    source_ids: [00000000-0000-4000-8000-000000000014]
+                    related_card_version_id: 00000000-0000-4000-8000-000000000018
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Receipt'}
+              examples:
+                revise:
+                  summary: 修订原卡
+                  value:
+                    draft_id: 00000000-0000-4000-8000-000000000016
+                    kind: knowledge
+                    entity_id: 00000000-0000-4000-8000-000000000017
+                    version_id: 00000000-0000-4000-8000-000000000019
+                    source_id: 00000000-0000-4000-8000-000000000020
+                    version_no: 2
+                create:
+                  summary: 同一草稿改选另建，两个示例互斥
+                  value:
+                    draft_id: 00000000-0000-4000-8000-000000000016
+                    kind: knowledge
+                    entity_id: 00000000-0000-4000-8000-000000000021
+                    version_id: 00000000-0000-4000-8000-000000000022
+                    source_id: 00000000-0000-4000-8000-000000000023
+                    version_no: 1
+        '409':
+          description: 读者有权查看的原卡出现了新版本，请先对照再确认。
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+              example:
+                type: /problems/card-version-conflict
+                title: 原卡已更新，草稿已保留。
+                status: 409
+                code: CARD_VERSION_CONFLICT
+                request_id: 00000000-0000-4000-8000-000000000031
+                current_version_id: 00000000-0000-4000-8000-000000000019
+        default: {$ref: '#/components/responses/Problem'}
+
+  /cards:
+    get:
+      tags: [整理与知识]
+      operationId: listCards
+      summary: 按知识身份展示，阅读遍次筛选按版本归属去重
+      parameters:
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      - {$ref: '#/components/parameters/q_reading_id'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CardPage'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /cards/{card_id}:
+    get:
+      tags: [整理与知识]
+      operationId: getCard
+      summary: 读取最新有效观点和当前温习计划
+      parameters:
+      - {$ref: '#/components/parameters/card_id'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Card'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [整理与知识]
+      operationId: deleteCard
+      summary: 删除知识，历史引用保留不可用标志
+      parameters:
+      - {$ref: '#/components/parameters/card_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      responses:
+        '204': {description: 操作完成，无正文}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /cards/{card_id}/versions:
+    get:
+      tags: [整理与知识]
+      operationId: listCardVersions
+      summary: 查看知识演变及历史依据
+      parameters:
+      - {$ref: '#/components/parameters/card_id'}
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CardVersionPage'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /cards/{card_id}/versions/{version_id}:
+    get:
+      tags: [整理与知识]
+      operationId: getCardVersion
+      summary: 打开一版具体观点
+      parameters:
+      - {$ref: '#/components/parameters/card_id'}
+      - {$ref: '#/components/parameters/version_id'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CardVersion'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /cards/{card_id}/archive:
+    put:
+      tags: [整理与知识]
+      operationId: archiveCard
+      summary: 归档时暂停提醒，恢复时不补发
+      parameters:
+      - {$ref: '#/components/parameters/card_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [archived, base_version_id]
+              properties:
+                archived: {type: boolean}
+                base_version_id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Card'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /readings/{reading_id}/comparisons:
+    post:
+      tags: [整理与知识]
+      operationId: compareReadings
+      summary: 先保存本遍的独立判断，再主动对照其他遍次
+      description: 只读查询。本遍 initial 类型原话须由本人独立提交。无条件时 409 ANSWER_REQUIRED，禁止返回旧标题和具体版本。
+      parameters:
+      - {$ref: '#/components/parameters/reading_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [initial_note_version_id]
+              properties:
+                initial_note_version_id: {type: string, format: uuid}
+                card_id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [current_source_id, previous_source_ids, candidates]
+                properties:
+                  current_source_id: {type: string, format: uuid}
+                  previous_source_ids:
+                    type: array
+                    items: {type: string, format: uuid}
+                    uniqueItems: true
+                  candidates:
+                    type: array
+                    items: {$ref: '#/components/schemas/CardVersion'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /cards/{card_id}/schedule:
+    put:
+      tags: [温习与实践]
+      operationId: setSchedule
+      summary: 设置、推迟、暂停或停止温习计划
+      parameters:
+      - {$ref: '#/components/parameters/card_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScheduleEdit'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Schedule'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /today:
+    get:
+      tags: [温习与实践]
+      operationId: getToday
+      summary: 读取本人已到期温习与回访，按事项去重
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Today'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /cards/{card_id}/attempts:
+    post:
+      tags: [温习与实践]
+      operationId: startAttempt
+      summary: 出题时固定当前版本与日程
+      parameters:
+      - {$ref: '#/components/parameters/card_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mode]
+              properties:
+                mode: {type: string, enum: [due, self]}
+            example: {mode: due}
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SafeQuestion'}
+              example:
+                attempt_id: 00000000-0000-4000-8000-000000000024
+                question: 面对陌生的交付任务，你如何做判断？
+                started_at: '2026-12-17T13:00:00+08:00'
+                hint_used: false
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /attempts/{attempt_id}:
+    get:
+      tags: [温习与实践]
+      operationId: getQuestion
+      summary: 恢复题面，始终只返回安全字段
+      parameters:
+      - {$ref: '#/components/parameters/attempt_id'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SafeQuestion'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /attempts/{attempt_id}/hint:
+    post:
+      tags: [温习与实践]
+      operationId: requestHint
+      summary: 本人主动请求有限提示
+      parameters:
+      - {$ref: '#/components/parameters/attempt_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [hint]
+                properties:
+                  hint: {type: string, minLength: 1}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /attempts/{attempt_id}/answer:
+    put:
+      tags: [温习与实践]
+      operationId: answerQuestion
+      summary: 保存本人答案，核对是否能推进原日程
+      description: 示例为出题后卡片已被另一窗口修订。仍保留第 1 版作答，不能顺延第 2 版的提醒。
+      parameters:
+      - {$ref: '#/components/parameters/attempt_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [answer]
+              properties:
+                answer: {type: string, minLength: 1}
+            example: {answer: 我先列出依赖，评估最容易延误的地方。}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttemptResult'}
+              example:
+                attempt_id: 00000000-0000-4000-8000-000000000024
+                source_id: 00000000-0000-4000-8000-000000000025
+                card_id: 00000000-0000-4000-8000-000000000017
+                card_version_id: 00000000-0000-4000-8000-000000000018
+                question: 面对陌生的交付任务，你如何做判断？
+                answer: 我先列出依赖，评估最容易延误的地方。
+                answered_at: '2026-12-17T13:00:00+08:00'
+                schedule_effect: stale_version
+                next_due_at: '2026-12-24T13:00:00+08:00'
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /attempts/{attempt_id}/comparison:
+    get:
+      tags: [温习与实践]
+      operationId: compareAnswer
+      summary: 作答后主动对照出题时的版本
+      description: 尚未作答返回 ANSWER_REQUIRED。若原版已失效，省略正文且不拿最新版冒充。
+      parameters:
+      - {$ref: '#/components/parameters/attempt_id'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [attempt, version_available, current_changed]
+                properties:
+                  attempt: {$ref: '#/components/schemas/AttemptResult'}
+                  version: {$ref: '#/components/schemas/CardVersion'}
+                  version_available: {type: boolean}
+                  current_changed: {type: boolean}
+                if:
+                  properties:
+                    version_available: {const: true}
+                then: {required: [version]}
+                else:
+                  not: {required: [version]}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /cards/{card_id}/answers:
+    get:
+      tags: [温习与实践]
+      operationId: listAnswers
+      summary: 查询该卡已完成的历史作答
+      parameters:
+      - {$ref: '#/components/parameters/card_id'}
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttemptResultPage'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /practices:
+    get:
+      tags: [温习与实践]
+      operationId: listPractices
+      summary: 按书、卡片或状态查看关联行动
+      parameters:
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      - {$ref: '#/components/parameters/q_book_id'}
+      - {$ref: '#/components/parameters/q_card_id'}
+      - {$ref: '#/components/parameters/q_state'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticePage'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /practices/{practice_id}:
+    get:
+      tags: [温习与实践]
+      operationId: getPractice
+      summary: 打开当前状态与最初计划
+      parameters:
+      - {$ref: '#/components/parameters/practice_id'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Practice'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [温习与实践]
+      operationId: deletePractice
+      summary: 删除实践及相关事件内容
+      parameters:
+      - {$ref: '#/components/parameters/practice_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      responses:
+        '204': {description: 操作完成，无正文}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /practices/{practice_id}/events:
+    get:
+      tags: [温习与实践]
+      operationId: listPracticeEvents
+      summary: 回查每次尝试、回访和当时的依据
+      parameters:
+      - {$ref: '#/components/parameters/practice_id'}
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticeEventPage'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [温习与实践]
+      operationId: recordFollowUp
+      summary: 记录尝试、结果、未尝试、推迟、调整或停止
+      parameters:
+      - {$ref: '#/components/parameters/practice_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AddEvent'}
+            example:
+              expected_seq: 1
+              kind: result
+              occurred_at: '2026-12-17T13:00:00+08:00'
+              text: 这一次只列了依赖，暂时没做试验。
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticeEvent'}
+              example:
+                kind: result
+                occurred_at: '2026-12-17T13:00:00+08:00'
+                text: 这一次只列了依赖，暂时没做试验。
+                event_id: 00000000-0000-4000-8000-000000000026
+                source_id: 00000000-0000-4000-8000-000000000027
+                seq: 2
+                source_ids: []
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /books/{book_id}/progress:
+    get:
+      tags: [温习与实践]
+      operationId: getBookProgress
+      summary: 分别汇总阅读天数、知识、修订与行动
+      parameters:
+      - {$ref: '#/components/parameters/book_id'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [reading_count, reading_days, card_count, revision_count, practice_count, tried_practice_count]
+                properties:
+                  reading_count: {type: integer, minimum: 0}
+                  reading_days: {type: integer, minimum: 0}
+                  card_count: {type: integer, minimum: 0}
+                  revision_count: {type: integer, minimum: 0}
+                  practice_count: {type: integer, minimum: 0}
+                  tried_practice_count: {type: integer, minimum: 0}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /profile:
+    get:
+      tags: [学习与模型]
+      operationId: listProfile
+      summary: 本人有效与停用的学习画像
+      parameters:
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProfileItemPage'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /profile/{item_id}/versions:
+    get:
+      tags: [学习与模型]
+      operationId: listProfileVersions
+      summary: 查看本人画像修订和证据
+      parameters:
+      - {$ref: '#/components/parameters/item_id'}
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProfileItemPage'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /profile/{item_id}/status:
+    put:
+      tags: [学习与模型]
+      operationId: setProfileStatus
+      summary: 停用或恢复本人画像项
+      parameters:
+      - {$ref: '#/components/parameters/item_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [base_version_id, disabled]
+              properties:
+                base_version_id: {type: string, format: uuid}
+                disabled: {type: boolean}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProfileItem'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /profile/{item_id}:
+    delete:
+      tags: [学习与模型]
+      operationId: deleteProfileItem
+      summary: 删除画像及其历史派生内容
+      parameters:
+      - {$ref: '#/components/parameters/item_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      responses:
+        '204': {description: 操作完成，无正文}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /models:
+    get:
+      tags: [学习与模型]
+      operationId: listBindings
+      summary: 加载已获准的模型用途、接收方与默认值
+      parameters:
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BindingPage'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /me/model-preferences:
+    put:
+      tags: [学习与模型]
+      operationId: setModelPreference
+      summary: 设置个人某用途覆盖，省略绑定时恢复系统默认
+      description: 嵌入模型的变更需先完成索引重建，再原子启用。此处不得直接更换向量空间。
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purpose]
+              properties:
+                purpose: {type: string, enum: [chat, vision, embedding, rerank]}
+                binding_id: {type: string, format: uuid}
+      responses:
+        '204': {description: 操作完成，无正文}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /admin/model-bindings:
+    post:
+      tags: [学习与模型]
+      operationId: registerBinding
+      summary: 管理员核验网关别名并登记新的接收方版本
+      description: 只登记 A 机已验证的用途映射。网关变更先暂停旧绑定，禁止旧授权自动继承。
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purpose, alias, recipient]
+              properties:
+                purpose: {type: string, enum: [chat, vision, embedding, rerank]}
+                alias: {type: string, minLength: 1}
+                recipient: {type: string, minLength: 1}
+                dimensions: {type: integer, minimum: 1}
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Binding'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /admin/model-bindings/{binding_id}/status:
+    put:
+      tags: [学习与模型]
+      operationId: setBindingStatus
+      summary: 管理员启停已核验映射
+      parameters:
+      - {$ref: '#/components/parameters/binding_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled]
+              properties:
+                enabled: {type: boolean}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Binding'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /admin/model-defaults:
+    put:
+      tags: [学习与模型]
+      operationId: setDefaultBinding
+      summary: 管理员指定一个用途的系统默认绑定
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purpose, binding_id]
+              properties:
+                purpose: {type: string, enum: [chat, vision, embedding, rerank]}
+                binding_id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Binding'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /prompts:
+    get:
+      tags: [学习与模型]
+      operationId: listPrompts
+      summary: 读取各场景当前有效模板
+      parameters:
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PromptPage'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [学习与模型]
+      operationId: savePrompt
+      summary: 按场景追加个人提示词版本
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [scenario, template, expected_revision]
+              properties:
+                scenario:
+                  type: string
+                  enum: [recommend, guide, discuss, organize, compare, review_feedback]
+                template: {type: string, minLength: 1}
+                expected_revision: {type: string, minLength: 1}
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Prompt'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /prompts/reset:
+    post:
+      tags: [学习与模型]
+      operationId: restorePrompt
+      summary: 恢复某场景系统模板
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [scenario, expected_revision]
+              properties:
+                scenario:
+                  type: string
+                  enum: [recommend, guide, discuss, organize, compare, review_feedback]
+                expected_revision: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Prompt'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /jobs:
+    get:
+      tags: [任务]
+      operationId: listJobs
+      summary: 列出本人任务与可操作项
+      parameters:
+      - {$ref: '#/components/parameters/q_cursor'}
+      - {$ref: '#/components/parameters/q_limit'}
+      - {$ref: '#/components/parameters/q_state'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobPage'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /jobs/{job_id}:
+    get:
+      tags: [任务]
+      operationId: getJob
+      summary: 查看进度及可核实的结果
+      parameters:
+      - {$ref: '#/components/parameters/job_id'}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Job'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /jobs/{job_id}/actions:
+    post:
+      tags: [任务]
+      operationId: controlJob
+      summary: 按当前允许的操作暂停、继续、取消或重试
+      description: 仅对可重试且授权仍有效的任务开放。单次识图如需重发，重新从图片识别入口明确授权。
+      parameters:
+      - {$ref: '#/components/parameters/job_id'}
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              description: 结果未知须由本人核实。新调用必须重新检查授权，不复用失效的一次性凭据。
+              type: object
+              additionalProperties: false
+              required: [action]
+              properties:
+                action: {type: string, enum: [pause, resume, cancel, retry_local, retry_confirmed]}
+                confirm_possible_charge: {type: boolean}
+              if:
+                properties:
+                  action: {const: retry_confirmed}
+              then:
+                required: [confirm_possible_charge]
+                properties:
+                  confirm_possible_charge: {const: true}
+      responses:
+        '202':
+          description: 任务已受理
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Job'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /index-rebuilds:
+    post:
+      tags: [任务]
+      operationId: rebuildIndex
+      summary: 确认模型接收方和范围后构建新的个人索引代次
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              description: 只重建当前获准的材料，不扩大外发权限。
+              type: object
+              additionalProperties: false
+              required: [mode, scope]
+              properties:
+                mode: {type: string, enum: [text_only, hybrid]}
+                binding_id: {type: string, format: uuid}
+                scope: {type: string, const: authorized_sources}
+              if:
+                properties:
+                  mode: {const: hybrid}
+              then: {required: [binding_id]}
+              else:
+                not: {required: [binding_id]}
+      responses:
+        '202':
+          description: 任务已受理
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Job'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /exports:
+    post:
+      tags: [任务]
+      operationId: exportMarkdown
+      summary: 为选中的材料生成 Markdown 或带图压缩包
+      parameters:
+      - {$ref: '#/components/parameters/csrf'}
+      - {$ref: '#/components/parameters/key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [source_ids, include_assets]
+              properties:
+                source_ids:
+                  type: array
+                  items: {type: string, format: uuid}
+                  uniqueItems: true
+                  minItems: 1
+                include_assets: {type: boolean}
+      responses:
+        '202':
+          description: 任务已受理
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Job'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Problem'}
+
+  /jobs/{job_id}/download:
+    get:
+      tags: [任务]
+      operationId: downloadExport
+      summary: 下载完成的本人导出，重新校验来源
+      parameters:
+      - {$ref: '#/components/parameters/job_id'}
+      responses:
+        '204':
+          description: 操作完成，无正文
+          content:
+            text/markdown:
+              schema: {type: string}
+            application/zip:
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-afterread
+      description: 同源 HTTPS 的 Secure、HttpOnly 会话 Cookie。
+  parameters:
+    csrf:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: 由当前同源会话签发，登录前先取匿名会话。
+      schema: {type: string, minLength: 1}
+    key:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: 每次新操作生成 UUID，结果不明时原样复用。不得跨读者或改换参数重用。
+      schema: {type: string, format: uuid}
+    q_cursor:
+      name: cursor
+      in: query
+      description: 绑定本人、过滤条件和排序的不透明游标。
+      schema: {type: string, minLength: 1}
+    q_limit:
+      name: limit
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+    q_reading_id:
+      name: reading_id
+      in: query
+      schema: {type: string, format: uuid}
+    q_book_id:
+      name: book_id
+      in: query
+      schema: {type: string, format: uuid}
+    q_card_id:
+      name: card_id
+      in: query
+      schema: {type: string, format: uuid}
+    q_shelf:
+      name: shelf
+      in: query
+      schema: {type: string, enum: [all, wanted, reading, paused, finished, archived]}
+    q_think_later:
+      name: think_later
+      in: query
+      schema: {type: boolean}
+    q_variant:
+      name: variant
+      in: query
+      schema: {type: string, enum: [original, thumbnail]}
+    q_state:
+      name: state
+      in: query
+      description: 取值限定为相应资源的状态。
+      schema: {type: string, minLength: 1}
+    q_source_id:
+      name: source_id
+      in: query
+      schema: {type: string, format: uuid}
+    session_id:
+      name: session_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    invitation_id:
+      name: invitation_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    member_id:
+      name: member_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    recommendation_id:
+      name: recommendation_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    book_id:
+      name: book_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    reading_id:
+      name: reading_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    asset_id:
+      name: asset_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    note_id:
+      name: note_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    thread_id:
+      name: thread_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    ai_run_id:
+      name: ai_run_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    message_id:
+      name: message_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    source_id:
+      name: source_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    grant_id:
+      name: grant_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    draft_id:
+      name: draft_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    card_id:
+      name: card_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    version_id:
+      name: version_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    attempt_id:
+      name: attempt_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    practice_id:
+      name: practice_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    item_id:
+      name: item_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    binding_id:
+      name: binding_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    job_id:
+      name: job_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+  responses:
+
+    Problem:
+      description: 按 HTTP 状态和稳定错误码处理。错误消息不可包含原始异常、正文或凭据。
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+
+    Conflict:
+      description: 资源状态、基础版本或同一提交键的参数已变化。不得盲目重试。
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+
+    Problem:
+      description: 仅披露当前读者可见字段。code 为稳定错误码，title 和 detail 可本地化。
+      type: object
+      additionalProperties: false
+      required: [type, title, status, code, request_id]
+      properties:
+        type: {type: string, format: uri-reference}
+        title: {type: string, minLength: 1}
+        status: {type: integer, minimum: 400, maximum: 599}
+        code: {type: string, minLength: 1}
+        request_id: {type: string, format: uuid}
+        detail: {type: string, minLength: 1}
+        current_version_id: {type: string, format: uuid}
+        current_revision: {type: string, minLength: 1}
+        fields:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [field, code]
+            properties:
+              field: {type: string, minLength: 1}
+              code: {type: string, minLength: 1}
+
+    Account:
+      type: object
+      additionalProperties: false
+      required: [account_id, display_name, role, timezone]
+      properties:
+        account_id: {type: string, format: uuid}
+        display_name: {type: string, minLength: 1}
+        role: {type: string, enum: [reader, admin]}
+        timezone: {type: string, minLength: 1}
+
+    Session:
+      description: 未登录时仅返回匿名防伪令牌。登录或退出均轮换会话。
+      type: object
+      additionalProperties: false
+      required: [csrf_token]
+      properties:
+        csrf_token: {type: string, minLength: 1}
+        account: {$ref: '#/components/schemas/Account'}
+
+    Login:
+      type: object
+      additionalProperties: false
+      required: [login_name, password]
+      properties:
+        login_name: {type: string, minLength: 1}
+        password: {type: string, minLength: 1, writeOnly: true}
+
+    Activate:
+      type: object
+      additionalProperties: false
+      required: [invitation_token, password, display_name, timezone]
+      properties:
+        invitation_token: {type: string, minLength: 1, writeOnly: true}
+        password: {type: string, minLength: 1, writeOnly: true}
+        display_name: {type: string, minLength: 1}
+        timezone: {type: string, minLength: 1}
+
+    Recover:
+      type: object
+      additionalProperties: false
+      required: [login_name, recovery_code, new_password]
+      properties:
+        login_name: {type: string, minLength: 1}
+        recovery_code: {type: string, minLength: 1, writeOnly: true}
+        new_password: {type: string, minLength: 1, writeOnly: true}
+
+    RecoveryCode:
+      description: 一次性展示，旧会话失效。需要重新登录。
+      type: object
+      additionalProperties: false
+      required: [recovery_code]
+      properties:
+        recovery_code: {type: string, minLength: 1}
+
+    PasswordChange:
+      type: object
+      additionalProperties: false
+      required: [current_password, new_password]
+      properties:
+        current_password: {type: string, minLength: 1, writeOnly: true}
+        new_password: {type: string, minLength: 1, writeOnly: true}
+
+    Device:
+      type: object
+      additionalProperties: false
+      required: [session_id, current, last_seen_at]
+      properties:
+        session_id: {type: string, format: uuid}
+        current: {type: boolean}
+        last_seen_at: {type: string, format: date-time}
+        label: {type: string, minLength: 1}
+
+    DevicePage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Device'}
+        next_cursor: {type: string, minLength: 1}
+
+    Member:
+      type: object
+      additionalProperties: false
+      required: [account_id, login_name, status, role]
+      properties:
+        account_id: {type: string, format: uuid}
+        login_name: {type: string, minLength: 1}
+        status: {type: string, enum: [invited, active, disabled, closed]}
+        role: {type: string, enum: [admin, reader]}
+
+    MemberPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Member'}
+        next_cursor: {type: string, minLength: 1}
+
+    Book:
+      type: object
+      additionalProperties: false
+      required: [book_id, title, wanted, archived, revision]
+      properties:
+        book_id: {type: string, format: uuid}
+        title: {type: string, minLength: 1}
+        authors:
+          type: array
+          items: {type: string, minLength: 1}
+        catalog_book_id: {type: string, format: uuid}
+        cover_asset_id: {type: string, format: uuid}
+        goal: {type: string, minLength: 1}
+        wanted: {type: boolean}
+        archived: {type: boolean}
+        current_reading_id: {type: string, format: uuid}
+        revision: {type: string, minLength: 1}
+
+    BookInput:
+      description: 先建个人书架条目，默认想读。直接开始读由界面接续创建一遍，失败可从已收藏的书恢复。
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title: {type: string, minLength: 1}
+        authors:
+          type: array
+          items: {type: string, minLength: 1}
+        catalog_book_id: {type: string, format: uuid}
+        cover_asset_id: {type: string, format: uuid}
+        goal: {type: string, minLength: 1}
+        recommendation_id: {type: string, format: uuid}
+
+    Edition:
+      type: object
+      additionalProperties: false
+      required: [catalog_book_id, edition_id, title, authors]
+      properties:
+        catalog_book_id: {type: string, format: uuid}
+        edition_id: {type: string, format: uuid}
+        title: {type: string, minLength: 1}
+        authors:
+          type: array
+          items: {type: string, minLength: 1}
+        isbn13: {type: string, minLength: 1}
+        publisher: {type: string, minLength: 1}
+        year: {type: integer, minimum: 1}
+
+    Recommendation:
+      type: object
+      additionalProperties: false
+      required: [recommendation_id, title, reason, rank]
+      properties:
+        recommendation_id: {type: string, format: uuid}
+        title: {type: string, minLength: 1}
+        reason: {type: string, minLength: 1}
+        rank: {type: integer, minimum: 1}
+        catalog_book_id: {type: string, format: uuid}
+        book_id: {type: string, format: uuid}
+        decision: {type: string, enum: [saved, ignored]}
+
+    EditionPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Edition'}
+        next_cursor: {type: string, minLength: 1}
+
+    RecommendationPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Recommendation'}
+        next_cursor: {type: string, minLength: 1}
+
+    BookPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Book'}
+        next_cursor: {type: string, minLength: 1}
+
+    Reading:
+      type: object
+      additionalProperties: false
+      required: [reading_id, book_id, run_no, state, started_at, revision]
+      properties:
+        reading_id: {type: string, format: uuid}
+        book_id: {type: string, format: uuid}
+        run_no: {type: integer, minimum: 1}
+        state: {type: string, enum: [reading, paused, finished, stopped]}
+        started_at: {type: string, format: date-time}
+        goal: {type: string, minLength: 1}
+        edition_id: {type: string, format: uuid}
+        edition_label: {type: string, minLength: 1}
+        ended_at: {type: string, format: date-time}
+        revision: {type: string, minLength: 1}
+
+    ReadingPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Reading'}
+        next_cursor: {type: string, minLength: 1}
+
+    Footprint:
+      type: object
+      additionalProperties: false
+      required: [session_id, reading_id, occurred_at]
+      properties:
+        session_id: {type: string, format: uuid}
+        reading_id: {type: string, format: uuid}
+        occurred_at: {type: string, format: date-time}
+        minutes: {type: integer, minimum: 0}
+        location: {type: string, minLength: 1}
+        progress_pct: {type: number, minimum: 0, maximum: 100}
+
+    FootprintPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Footprint'}
+        next_cursor: {type: string, minLength: 1}
+
+    Document:
+      type: object
+      description: 经过服务端节点白名单校验的 Tiptap 文档。图片节点只能引用本次 asset_ids 中的标识。
+      required: [type, content]
+      properties:
+        type: {type: string, const: doc}
+        content:
+          type: array
+          items:
+            type: object
+            required: [type]
+            properties:
+              type: {type: string, minLength: 1}
+          minItems: 1
+      additionalProperties: false
+
+    AssetInput:
+      description: 文件摘要按原始字节计算，大小上限和像素上限由部署配置限定。
+      type: object
+      additionalProperties: false
+      required: [kind, media_type, byte_size, sha256]
+      properties:
+        kind: {type: string, enum: [cover, page]}
+        media_type: {type: string, enum: [image/png, image/jpeg, image/webp]}
+        byte_size: {type: integer, minimum: 1}
+        sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+
+    Asset:
+      description: 就绪后才能绑定或识别。原件与来源标识分离。
+      type: object
+      additionalProperties: false
+      required: [asset_id, kind, media_type, byte_size, sha256, state]
+      properties:
+        asset_id: {type: string, format: uuid}
+        kind: {type: string, enum: [cover, page]}
+        media_type: {type: string, enum: [image/png, image/jpeg, image/webp]}
+        byte_size: {type: integer, minimum: 1}
+        sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+        state: {type: string, enum: [pending, ready, failed, deleted]}
+        source_id: {type: string, format: uuid}
+
+    Recognition:
+      type: object
+      additionalProperties: false
+      required: [ocr_version_id, asset_id, source_id, version_no, origin, text]
+      properties:
+        ocr_version_id: {type: string, format: uuid}
+        asset_id: {type: string, format: uuid}
+        source_id: {type: string, format: uuid}
+        version_no: {type: integer, minimum: 1}
+        origin: {type: string, enum: [model, correction]}
+        text: {type: string, minLength: 1}
+
+    RecognitionPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Recognition'}
+        next_cursor: {type: string, minLength: 1}
+
+    NoteInput:
+      description: 有效正文与非空图片列表至少一项。initial 仅记录本人独立表达，不能代替温习作答。
+      type: object
+      additionalProperties: false
+      required: [kind, think_later]
+      properties:
+        kind: {type: string, enum: [initial, thought, excerpt, question, image]}
+        think_later: {type: boolean}
+        session_id: {type: string, format: uuid}
+        doc: {$ref: '#/components/schemas/Document'}
+        asset_ids:
+          type: array
+          items: {type: string, format: uuid}
+          uniqueItems: true
+          minItems: 1
+        location: {type: string, minLength: 1}
+      anyOf:
+      - {required: [doc]}
+      - {required: [asset_ids]}
+      if:
+        properties:
+          kind: {const: initial}
+      then: {required: [doc]}
+
+    NoteRevision:
+      description: 按基础版本追加内容。
+      type: object
+      additionalProperties: false
+      required: [base_version_id]
+      properties:
+        base_version_id: {type: string, format: uuid}
+        doc: {$ref: '#/components/schemas/Document'}
+        asset_ids:
+          type: array
+          items: {type: string, format: uuid}
+          uniqueItems: true
+          minItems: 1
+        location: {type: string, minLength: 1}
+      anyOf:
+      - {required: [doc]}
+      - {required: [asset_ids]}
+
+    Note:
+      type: object
+      additionalProperties: false
+      required: [note_id, reading_id, kind, think_later, version_id, version_no, source_id, created_at]
+      properties:
+        note_id: {type: string, format: uuid}
+        reading_id: {type: string, format: uuid}
+        kind: {type: string, enum: [initial, thought, excerpt, question, image]}
+        think_later: {type: boolean}
+        version_id: {type: string, format: uuid}
+        version_no: {type: integer, minimum: 1}
+        source_id: {type: string, format: uuid}
+        created_at: {type: string, format: date-time}
+        session_id: {type: string, format: uuid}
+        doc: {$ref: '#/components/schemas/Document'}
+        asset_ids:
+          type: array
+          items: {type: string, format: uuid}
+          uniqueItems: true
+          minItems: 1
+        location: {type: string, minLength: 1}
+
+    NotePage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Note'}
+        next_cursor: {type: string, minLength: 1}
+
+    Thread:
+      type: object
+      additionalProperties: false
+      required: [thread_id, scope, created_at]
+      properties:
+        thread_id: {type: string, format: uuid}
+        scope: {type: string, enum: [run, library]}
+        reading_id: {type: string, format: uuid}
+        created_at: {type: string, format: date-time}
+
+    ThreadPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Thread'}
+        next_cursor: {type: string, minLength: 1}
+
+    Citation:
+      description: 原话必须核对连续原文，展示前复核权限。
+      type: object
+      additionalProperties: false
+      required: [source_id, kind]
+      properties:
+        source_id: {type: string, format: uuid}
+        location: {type: string, minLength: 1}
+        kind: {type: string, enum: [quote, reference]}
+
+    Message:
+      type: object
+      additionalProperties: false
+      required: [message_id, thread_id, seq, speaker, state, created_at]
+      properties:
+        message_id: {type: string, format: uuid}
+        thread_id: {type: string, format: uuid}
+        seq: {type: integer, minimum: 1}
+        speaker: {type: string, enum: [reader, assistant]}
+        state: {type: string, enum: [partial, complete, interrupted]}
+        created_at: {type: string, format: date-time}
+        body: {type: string, minLength: 1}
+        source_id: {type: string, format: uuid}
+        ai_run_id: {type: string, format: uuid}
+        citations:
+          type: array
+          items: {$ref: '#/components/schemas/Citation'}
+
+    MessagePage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Message'}
+        next_cursor: {type: string, minLength: 1}
+
+    RunInput:
+      description: 仅确认本次问题和主动勾选材料发给已展示的文字模型。历史及补查必须另有有效授权。不得传入工具定义、历史消息或系统指令。
+      type: object
+      additionalProperties: false
+      required: [scenario, question, binding_id, consent]
+      properties:
+        scenario:
+          type: string
+          enum: [recommend, guide, discuss, organize, compare, review_feedback]
+        question: {type: string, minLength: 1}
+        binding_id: {type: string, format: uuid}
+        selected_source_ids:
+          type: array
+          items: {type: string, format: uuid}
+          uniqueItems: true
+          minItems: 1
+        exclude_source_ids:
+          type: array
+          items: {type: string, format: uuid}
+          uniqueItems: true
+          minItems: 1
+        prompt_version_id: {type: string, format: uuid}
+        attempt_id: {type: string, format: uuid}
+        initial_note_version_id: {type: string, format: uuid}
+        consent: {type: string, const: once}
+      allOf:
+      - if:
+          properties:
+            scenario: {const: review_feedback}
+        then: {required: [attempt_id]}
+        else:
+          not: {required: [attempt_id]}
+      - if:
+          properties:
+            scenario: {const: compare}
+        then: {required: [initial_note_version_id]}
+        else:
+          not: {required: [initial_note_version_id]}
+
+    AiRun:
+      description: 返回已保存的业务状态。缺少结束事件时以此为准。
+      type: object
+      additionalProperties: false
+      required: [ai_run_id, thread_id, state, scenario, question_message_id, draft_ids, recommendation_ids]
+      properties:
+        ai_run_id: {type: string, format: uuid}
+        thread_id: {type: string, format: uuid}
+        state:
+          type: string
+          enum: [pending, running, done, failed, cancelled, unknown]
+        scenario:
+          type: string
+          enum: [recommend, guide, discuss, organize, compare, review_feedback]
+        question_message_id: {type: string, format: uuid}
+        answer: {$ref: '#/components/schemas/Message'}
+        draft_ids:
+          type: array
+          items: {type: string, format: uuid}
+          uniqueItems: true
+        recommendation_ids:
+          type: array
+          items: {type: string, format: uuid}
+          uniqueItems: true
+        error_code: {type: string, minLength: 1}
+
+    RunStarted:
+      type: object
+      additionalProperties: false
+      required: [type, threadId, runId]
+      properties:
+        type: {type: string, const: RUN_STARTED}
+        threadId: {type: string, format: uuid}
+        runId: {type: string, format: uuid}
+
+    TextStart:
+      type: object
+      additionalProperties: false
+      required: [type, messageId, role]
+      properties:
+        type: {type: string, const: TEXT_MESSAGE_START}
+        messageId: {type: string, format: uuid}
+        role: {type: string, const: assistant}
+
+    TextContent:
+      type: object
+      additionalProperties: false
+      required: [type, messageId, delta]
+      properties:
+        type: {type: string, const: TEXT_MESSAGE_CONTENT}
+        messageId: {type: string, format: uuid}
+        delta: {type: string, minLength: 1}
+
+    TextEnd:
+      type: object
+      additionalProperties: false
+      required: [type, messageId]
+      properties:
+        type: {type: string, const: TEXT_MESSAGE_END}
+        messageId: {type: string, format: uuid}
+
+    RunFinished:
+      type: object
+      additionalProperties: false
+      required: [type, threadId, runId]
+      properties:
+        type: {type: string, const: RUN_FINISHED}
+        threadId: {type: string, format: uuid}
+        runId: {type: string, format: uuid}
+
+    RunError:
+      type: object
+      additionalProperties: false
+      required: [type, message, code]
+      properties:
+        type: {type: string, const: RUN_ERROR}
+        message: {type: string, minLength: 1}
+        code: {type: string, minLength: 1}
+
+    Progress:
+      type: object
+      additionalProperties: false
+      required: [type, name, value]
+      properties:
+        type: {type: string, const: CUSTOM}
+        name: {type: string, const: afterread.progress}
+        value:
+          type: object
+          additionalProperties: false
+          required: [stage, round]
+          properties:
+            stage: {type: string, enum: [prepare, lookup, compose, verify]}
+            round: {type: integer, minimum: 0, maximum: 2}
+            matched: {type: integer, minimum: 0}
+
+    CitationReady:
+      type: object
+      additionalProperties: false
+      required: [type, name, value]
+      properties:
+        type: {type: string, const: CUSTOM}
+        name: {type: string, const: afterread.citation}
+        value:
+          type: object
+          additionalProperties: false
+          required: [messageId, sourceId, kind]
+          properties:
+            messageId: {type: string, format: uuid}
+            sourceId: {type: string, format: uuid}
+            kind: {type: string, enum: [quote, reference]}
+
+    DraftReady:
+      type: object
+      additionalProperties: false
+      required: [type, name, value]
+      properties:
+        type: {type: string, const: CUSTOM}
+        name: {type: string, const: afterread.draft}
+        value:
+          type: object
+          additionalProperties: false
+          required: [draftId, kind]
+          properties:
+            draftId: {type: string, format: uuid}
+            kind: {type: string, enum: [knowledge, practice, profile]}
+
+    ReadingEvent:
+      oneOf:
+      - {$ref: '#/components/schemas/RunStarted'}
+      - {$ref: '#/components/schemas/TextStart'}
+      - {$ref: '#/components/schemas/TextContent'}
+      - {$ref: '#/components/schemas/TextEnd'}
+      - {$ref: '#/components/schemas/RunFinished'}
+      - {$ref: '#/components/schemas/RunError'}
+      - {$ref: '#/components/schemas/Progress'}
+      - {$ref: '#/components/schemas/CitationReady'}
+      - {$ref: '#/components/schemas/DraftReady'}
+
+    AnswerDetails:
+      description: 仅返回仍获准资料。诊断过期后省略 steps。
+      type: object
+      additionalProperties: false
+      required: [message_id, used_source_ids, citations, diagnostics]
+      properties:
+        message_id: {type: string, format: uuid}
+        used_source_ids:
+          type: array
+          items: {type: string, format: uuid}
+          uniqueItems: true
+        citations:
+          type: array
+          items: {$ref: '#/components/schemas/Citation'}
+        diagnostics: {type: string, enum: [available, expired, missing]}
+        steps:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [stage, elapsed_ms]
+            properties:
+              stage: {type: string, minLength: 1}
+              binding_id: {type: string, format: uuid}
+              elapsed_ms: {type: integer, minimum: 0}
+              in_tokens: {type: integer, minimum: 0}
+              out_tokens: {type: integer, minimum: 0}
+              candidate_count: {type: integer, minimum: 0}
+              selected_count: {type: integer, minimum: 0}
+              truncated: {type: boolean}
+              error_code: {type: string, minLength: 1}
+
+    Source:
+      description: entity_id 标识对应材料的具体版本或事件。访问原图仍需经过附件鉴权。
+      type: object
+      additionalProperties: false
+      required: [source_id, kind, entity_id, searchable, cross_book, basis_ids, revision]
+      properties:
+        source_id: {type: string, format: uuid}
+        kind:
+          type: string
+          enum: [note_version, message, card_version, attempt, practice_event, profile_version, asset, ocr_version, summary]
+        entity_id: {type: string, format: uuid}
+        reading_id: {type: string, format: uuid}
+        text: {type: string, minLength: 1}
+        location: {type: string, minLength: 1}
+        searchable: {type: boolean}
+        cross_book: {type: boolean}
+        basis_ids:
+          type: array
+          items: {type: string, format: uuid}
+          uniqueItems: true
+        revision: {type: string, minLength: 1}
+
+    Hit:
+      type: object
+      additionalProperties: false
+      required: [source_id, kind, snippet]
+      properties:
+        source_id: {type: string, format: uuid}
+        kind:
+          type: string
+          enum: [note_version, message, card_version, attempt, practice_event, profile_version, asset, ocr_version, summary]
+        snippet: {type: string, minLength: 1}
+        reading_id: {type: string, format: uuid}
+
+    SearchResults:
+      type: object
+      additionalProperties: false
+      required: [items, applied]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Hit'}
+        applied: {type: string, enum: [exact, bm25, hybrid]}
+        next_cursor: {type: string, minLength: 1}
+        degraded_reason: {type: string, minLength: 1}
+
+    Grant:
+      type: object
+      additionalProperties: false
+      required: [grant_id, source_id, binding_id, granted_at]
+      properties:
+        grant_id: {type: string, format: uuid}
+        source_id: {type: string, format: uuid}
+        binding_id: {type: string, format: uuid}
+        granted_at: {type: string, format: date-time}
+        only_run_id: {type: string, format: uuid}
+        expires_at: {type: string, format: date-time}
+        revoked_at: {type: string, format: date-time}
+
+    GrantPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Grant'}
+        next_cursor: {type: string, minLength: 1}
+
+    NewKnowledge:
+      description: 另建卡片。不能带目标卡或基础版本，可明确标为相关。
+      type: object
+      additionalProperties: false
+      required: [kind, title, doc, source_ids, mode]
+      properties:
+        kind: {type: string, const: knowledge}
+        title: {type: string, minLength: 1}
+        doc: {$ref: '#/components/schemas/Document'}
+        topics:
+          type: array
+          items: {type: string, minLength: 1}
+          uniqueItems: true
+        review_question: {type: string, minLength: 1}
+        change_reason: {type: string, minLength: 1}
+        source_ids:
+          type: array
+          items: {type: string, format: uuid}
+          uniqueItems: true
+        mode: {type: string, const: create}
+        related_card_version_id: {type: string, format: uuid}
+
+    RevisedKnowledge:
+      description: 仅当基础版本仍是目标卡最新有效版本时才能修订。
+      type: object
+      additionalProperties: false
+      required: [kind, title, doc, source_ids, mode, target_card_id, base_version_id]
+      properties:
+        kind: {type: string, const: knowledge}
+        title: {type: string, minLength: 1}
+        doc: {$ref: '#/components/schemas/Document'}
+        topics:
+          type: array
+          items: {type: string, minLength: 1}
+          uniqueItems: true
+        review_question: {type: string, minLength: 1}
+        change_reason: {type: string, minLength: 1}
+        source_ids:
+          type: array
+          items: {type: string, format: uuid}
+          uniqueItems: true
+        mode: {type: string, const: revise}
+        target_card_id: {type: string, format: uuid}
+        base_version_id: {type: string, format: uuid}
+
+    PracticePlan:
+      type: object
+      additionalProperties: false
+      required: [kind, plan, source_ids]
+      properties:
+        kind: {type: string, const: practice}
+        plan: {type: string, minLength: 1}
+        expected_result: {type: string, minLength: 1}
+        next_followup_at: {type: string, format: date-time}
+        source_ids:
+          type: array
+          items: {type: string, format: uuid}
+          uniqueItems: true
+          minItems: 1
+
+    ProfileIdea:
+      description: 指定本人现有画像版本表示修订，省略表示新建。
+      type: object
+      additionalProperties: false
+      required: [kind, category, statement, source_ids]
+      properties:
+        kind: {type: string, const: profile}
+        category: {type: string, enum: [goal, background, preference]}
+        statement: {type: string, minLength: 1}
+        applicable_scope: {type: string, minLength: 1}
+        source_ids:
+          type: array
+          items: {type: string, format: uuid}
+          uniqueItems: true
+        base_profile_version_id: {type: string, format: uuid}
+
+    DraftContent:
+      oneOf:
+      - {$ref: '#/components/schemas/NewKnowledge'}
+      - {$ref: '#/components/schemas/RevisedKnowledge'}
+      - {$ref: '#/components/schemas/PracticePlan'}
+      - {$ref: '#/components/schemas/ProfileIdea'}
+
+    Receipt:
+      description: entity_id 是卡片、画像项或实践。实践的 version_id 为首条计划事件标识，version_no 为 1。
+      type: object
+      additionalProperties: false
+      required: [draft_id, kind, entity_id, version_id, source_id, version_no]
+      properties:
+        draft_id: {type: string, format: uuid}
+        kind: {type: string, enum: [knowledge, profile, practice]}
+        entity_id: {type: string, format: uuid}
+        version_id: {type: string, format: uuid}
+        source_id: {type: string, format: uuid}
+        version_no: {type: integer, minimum: 1}
+
+    Draft:
+      description: 待处理或暂存时给出可编辑内容，已确认只需返回结果。
+      type: object
+      additionalProperties: false
+      required: [draft_id, state, revision]
+      properties:
+        draft_id: {type: string, format: uuid}
+        state: {type: string, enum: [pending, deferred, accepted, rejected, invalid]}
+        revision: {type: string, minLength: 1}
+        reading_id: {type: string, format: uuid}
+        content: {$ref: '#/components/schemas/DraftContent'}
+        receipt: {$ref: '#/components/schemas/Receipt'}
+      allOf:
+      - if:
+          properties:
+            state: {enum: [pending, deferred]}
+        then: {required: [content]}
+      - if:
+          properties:
+            state: {const: accepted}
+        then: {required: [receipt]}
+        else:
+          not: {required: [receipt]}
+
+    Decision:
+      description: 携带本人预览后认可的完整最终内容及来源。
+      type: object
+      additionalProperties: false
+      required: [expected_revision, content]
+      properties:
+        expected_revision: {type: string, minLength: 1}
+        content: {$ref: '#/components/schemas/DraftContent'}
+
+    DraftPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Draft'}
+        next_cursor: {type: string, minLength: 1}
+
+    CardVersion:
+      type: object
+      additionalProperties: false
+      required: [card_id, version_id, version_no, source_id, title, doc, source_ids, confirmed_at]
+      properties:
+        card_id: {type: string, format: uuid}
+        version_id: {type: string, format: uuid}
+        version_no: {type: integer, minimum: 1}
+        source_id: {type: string, format: uuid}
+        reading_id: {type: string, format: uuid}
+        title: {type: string, minLength: 1}
+        doc: {$ref: '#/components/schemas/Document'}
+        topics:
+          type: array
+          items: {type: string, minLength: 1}
+          uniqueItems: true
+        review_question: {type: string, minLength: 1}
+        change_reason: {type: string, minLength: 1}
+        source_ids:
+          type: array
+          items: {type: string, format: uuid}
+          uniqueItems: true
+        confirmed_at: {type: string, format: date-time}
+
+    Card:
+      type: object
+      additionalProperties: false
+      required: [card_id, current, archived]
+      properties:
+        card_id: {type: string, format: uuid}
+        current: {$ref: '#/components/schemas/CardVersion'}
+        archived: {type: boolean}
+        schedule: {$ref: '#/components/schemas/Schedule'}
+
+    CardPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Card'}
+        next_cursor: {type: string, minLength: 1}
+
+    CardVersionPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/CardVersion'}
+        next_cursor: {type: string, minLength: 1}
+
+    Schedule:
+      type: object
+      additionalProperties: false
+      required: [card_id, state, completed_count, revision]
+      properties:
+        card_id: {type: string, format: uuid}
+        state: {type: string, enum: [active, paused, stopped]}
+        next_due_at: {type: string, format: date-time}
+        completed_count: {type: integer, minimum: 0}
+        last_answered_at: {type: string, format: date-time}
+        revision: {type: string, minLength: 1}
+
+    ScheduleEdit:
+      description: 初次设置省略 expected_revision，已有日程必须提供。
+      type: object
+      additionalProperties: false
+      required: [state]
+      properties:
+        state: {type: string, enum: [active, paused, stopped]}
+        next_due_at: {type: string, format: date-time}
+        expected_revision: {type: string, minLength: 1}
+      if:
+        properties:
+          state: {const: active}
+      then: {required: [next_due_at]}
+
+    SafeQuestion:
+      description: 严格限制答题前字段，题面仍需服务端检查。
+      type: object
+      additionalProperties: false
+      required: [attempt_id, question, started_at, hint_used]
+      properties:
+        attempt_id: {type: string, format: uuid}
+        question: {type: string, minLength: 1}
+        started_at: {type: string, format: date-time}
+        hint_used: {type: boolean}
+
+    AttemptResult:
+      type: object
+      additionalProperties: false
+      required: [attempt_id, source_id, card_id, card_version_id, question, answer, answered_at, schedule_effect]
+      properties:
+        attempt_id: {type: string, format: uuid}
+        source_id: {type: string, format: uuid}
+        card_id: {type: string, format: uuid}
+        card_version_id: {type: string, format: uuid}
+        question: {type: string, minLength: 1}
+        answer: {type: string, minLength: 1}
+        answered_at: {type: string, format: date-time}
+        schedule_effect:
+          type: string
+          enum: [advanced, stale_version, already_advanced, unscheduled, inactive]
+        next_due_at: {type: string, format: date-time}
+
+    DueCard:
+      description: 隐藏旧标题、答案、摘要和截图。实际题目由出题接口生成。
+      type: object
+      additionalProperties: false
+      required: [card_id, due_at]
+      properties:
+        card_id: {type: string, format: uuid}
+        due_at: {type: string, format: date-time}
+
+    FollowUp:
+      type: object
+      additionalProperties: false
+      required: [practice_id, due_at]
+      properties:
+        practice_id: {type: string, format: uuid}
+        due_at: {type: string, format: date-time}
+
+    Today:
+      type: object
+      additionalProperties: false
+      required: [reviews, followups]
+      properties:
+        reviews:
+          type: array
+          items: {$ref: '#/components/schemas/DueCard'}
+        followups:
+          type: array
+          items: {$ref: '#/components/schemas/FollowUp'}
+
+    AttemptResultPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/AttemptResult'}
+        next_cursor: {type: string, minLength: 1}
+
+    PracticeEvent:
+      type: object
+      additionalProperties: false
+      required: [event_id, source_id, seq, kind, occurred_at, source_ids]
+      properties:
+        event_id: {type: string, format: uuid}
+        source_id: {type: string, format: uuid}
+        seq: {type: integer, minimum: 1}
+        kind:
+          type: string
+          enum: [plan, amend, attempt, result, not_yet, postpone, stop]
+        occurred_at: {type: string, format: date-time}
+        text: {type: string, minLength: 1}
+        next_followup_at: {type: string, format: date-time}
+        source_ids:
+          type: array
+          items: {type: string, format: uuid}
+          uniqueItems: true
+
+    Practice:
+      type: object
+      additionalProperties: false
+      required: [practice_id, state, last_seq, plan]
+      properties:
+        practice_id: {type: string, format: uuid}
+        state: {type: string, enum: [planned, tried, reviewed, stopped]}
+        last_seq: {type: integer, minimum: 1}
+        next_followup_at: {type: string, format: date-time}
+        plan: {$ref: '#/components/schemas/PracticeEvent'}
+
+    AddEvent:
+      description: 调整可补关联，计划只能在确认草稿时建立。
+      type: object
+      additionalProperties: false
+      required: [expected_seq, kind, occurred_at]
+      properties:
+        expected_seq: {type: integer, minimum: 1}
+        kind: {type: string, enum: [amend, attempt, result, not_yet, postpone, stop]}
+        occurred_at: {type: string, format: date-time}
+        text: {type: string, minLength: 1}
+        next_followup_at: {type: string, format: date-time}
+        source_ids:
+          type: array
+          items: {type: string, format: uuid}
+          uniqueItems: true
+          minItems: 1
+      allOf:
+      - if:
+          properties:
+            kind: {const: postpone}
+        then: {required: [next_followup_at]}
+      - if:
+          properties:
+            kind: {enum: [attempt, result]}
+        then: {required: [text]}
+      - if:
+          properties:
+            kind: {const: stop}
+        then:
+          not: {required: [next_followup_at]}
+      - if:
+          properties:
+            kind: {const: amend}
+        then:
+          anyOf:
+          - {required: [text]}
+          - {required: [source_ids]}
+
+    PracticePage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Practice'}
+        next_cursor: {type: string, minLength: 1}
+
+    PracticeEventPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/PracticeEvent'}
+        next_cursor: {type: string, minLength: 1}
+
+    ProfileItem:
+      type: object
+      additionalProperties: false
+      required: [item_id, version_id, source_id, version_no, disabled, content]
+      properties:
+        item_id: {type: string, format: uuid}
+        version_id: {type: string, format: uuid}
+        source_id: {type: string, format: uuid}
+        version_no: {type: integer, minimum: 1}
+        disabled: {type: boolean}
+        content: {$ref: '#/components/schemas/ProfileIdea'}
+
+    ProfileItemPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/ProfileItem'}
+        next_cursor: {type: string, minLength: 1}
+
+    Binding:
+      description: 仅包含已通过核验的用途信息。实际密钥、上游地址和路由留在网关。
+      type: object
+      additionalProperties: false
+      required: [binding_id, purpose, alias, recipient, revision, enabled, system_default, personal_override]
+      properties:
+        binding_id: {type: string, format: uuid}
+        purpose: {type: string, enum: [chat, vision, embedding, rerank]}
+        alias: {type: string, minLength: 1}
+        recipient: {type: string, minLength: 1}
+        dimensions: {type: integer, minimum: 1}
+        revision: {type: integer, minimum: 1}
+        enabled: {type: boolean}
+        system_default: {type: boolean}
+        personal_override: {type: boolean}
+
+    BindingPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Binding'}
+        next_cursor: {type: string, minLength: 1}
+
+    Prompt:
+      type: object
+      additionalProperties: false
+      required: [scenario, template, revision, origin]
+      properties:
+        scenario:
+          type: string
+          enum: [recommend, guide, discuss, organize, compare, review_feedback]
+        template: {type: string, minLength: 1}
+        revision: {type: string, minLength: 1}
+        prompt_version_id: {type: string, format: uuid}
+        origin: {type: string, enum: [system, personal]}
+
+    PromptPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Prompt'}
+        next_cursor: {type: string, minLength: 1}
+
+    Job:
+      type: object
+      additionalProperties: false
+      required: [job_id, kind, state, done_count, allowed_actions]
+      properties:
+        job_id: {type: string, format: uuid}
+        kind:
+          type: string
+          enum: [recognition, thumbnail, summary, index, rebuild, export, cleanup]
+        state:
+          type: string
+          enum: [queued, running, pausing, paused, done, failed, unknown, cancelled]
+        done_count: {type: integer, minimum: 0}
+        total_count: {type: integer, minimum: 0}
+        error_code: {type: string, minLength: 1}
+        result_source_id: {type: string, format: uuid}
+        allowed_actions:
+          type: array
+          items: {type: string, enum: [pause, resume, cancel, retry_local, retry_confirmed]}
+          uniqueItems: true
+
+    JobPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Job'}
+        next_cursor: {type: string, minLength: 1}

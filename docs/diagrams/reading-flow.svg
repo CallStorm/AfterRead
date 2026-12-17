@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1020" viewBox="0 0 1440 1020" role="img" aria-labelledby="title desc">
+  <title id="title">掩卷 · 一张截图怎样成为知识</title>
+  <desc id="desc">保存不会自动外发。授权识别后由 Worker 处理，阅读讨论按规定取证，只有本人确认后才建立知识和温习关系。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#487467"/></marker>
+    <marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#9D5622"/></marker>
+    <style>text{font-family:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+  </defs>
+  <rect x="0" y="0" width="1440" height="1020" rx="0" fill="#FCFBF7" stroke="none" stroke-width="1.5"/>
+  <text x="38" y="54" font-size="29" fill="#134F40" font-weight="700" text-anchor="start">一张截图怎样成为自己的知识</text>
+  <text x="1401" y="54" font-size="18" fill="#4C665F" font-weight="500" text-anchor="end">《长安的荔枝》    /    第一次阅读    ·    第 86 页</text>
+  <rect x="26" y="88" width="244" height="62" rx="12" fill="#134E3F" stroke="none" stroke-width="1.5"/>
+  <text x="148" y="127" font-size="22" fill="#FFFFFF" font-weight="600" text-anchor="middle">读者</text>
+  <path d="M148 150 V961" fill="none" stroke="#A2B7AE" stroke-width="2" stroke-dasharray="4 5"/>
+  <rect x="304" y="88" width="244" height="62" rx="12" fill="#134E3F" stroke="none" stroke-width="1.5"/>
+  <text x="426" y="127" font-size="22" fill="#FFFFFF" font-weight="600" text-anchor="middle">A  ·  FastAPI</text>
+  <path d="M426 150 V961" fill="none" stroke="#A2B7AE" stroke-width="2" stroke-dasharray="4 5"/>
+  <rect x="594" y="88" width="244" height="62" rx="12" fill="#134E3F" stroke="none" stroke-width="1.5"/>
+  <text x="716" y="127" font-size="22" fill="#FFFFFF" font-weight="600" text-anchor="middle">A  ·  数据服务</text>
+  <path d="M716 150 V961" fill="none" stroke="#A2B7AE" stroke-width="2" stroke-dasharray="4 5"/>
+  <rect x="887" y="88" width="244" height="62" rx="12" fill="#134E3F" stroke="none" stroke-width="1.5"/>
+  <text x="1009" y="127" font-size="22" fill="#FFFFFF" font-weight="600" text-anchor="middle">A  ·  Worker</text>
+  <path d="M1009 150 V961" fill="none" stroke="#A2B7AE" stroke-width="2" stroke-dasharray="4 5"/>
+  <rect x="1174" y="88" width="244" height="62" rx="12" fill="#874717" stroke="none" stroke-width="1.5"/>
+  <text x="1296" y="127" font-size="22" fill="#FFFFFF" font-weight="600" text-anchor="middle">B  ·  LiteLLM</text>
+  <path d="M1296 150 V961" fill="none" stroke="#A2B7AE" stroke-width="2" stroke-dasharray="4 5"/>
+  <rect x="23" y="167" width="1394" height="47" rx="8" fill="#E1EDE6" stroke="none" stroke-width="1.5"/>
+  <text x="47" y="198" font-size="20" fill="#164E42" font-weight="680" text-anchor="start">01    只保存</text>
+  <text x="1390" y="198" font-size="17" fill="#416358" font-weight="450" text-anchor="end">没有模型请求，关闭页面也能找回原图</text>
+  <path d="M148 258 H426" fill="none" stroke="#487467" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="287" y="248" font-size="18" fill="#173E35" font-weight="500" text-anchor="middle">粘贴截图，点保存</text>
+  <path d="M426 305 H716" fill="none" stroke="#487467" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="571" y="295" font-size="18" fill="#173E35" font-weight="500" text-anchor="middle">校验归属，保存原图与记录</text>
+  <path d="M426 348 H148" fill="none" stroke="#487467" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)" stroke-dasharray="8 5"/>
+  <text x="287" y="338" font-size="18" fill="#173E35" font-weight="500" text-anchor="middle">返回真实保存状态</text>
+  <rect x="23" y="368" width="1394" height="47" rx="8" fill="#E1EDE6" stroke="none" stroke-width="1.5"/>
+  <text x="47" y="399" font-size="20" fill="#164E42" font-weight="680" text-anchor="start">02    选择图片并授权识别</text>
+  <text x="1390" y="399" font-size="17" fill="#416358" font-weight="450" text-anchor="end">后台任务执行和结果入库时都校验授权</text>
+  <path d="M148 459 H426" fill="none" stroke="#487467" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="287" y="449" font-size="18" fill="#173E35" font-weight="500" text-anchor="middle">选择一张图并授权</text>
+  <path d="M426 505 H716" fill="none" stroke="#487467" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="571" y="495" font-size="18" fill="#173E35" font-weight="500" text-anchor="middle">记录授权并提交识别任务</text>
+  <path d="M1009 550 H716" fill="none" stroke="#487467" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="862.5" y="540" font-size="18" fill="#173E35" font-weight="500" text-anchor="middle">领取任务，复核版本与授权</text>
+  <path d="M1009 596 H1296" fill="none" stroke="#9D5622" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#amber)"/>
+  <text x="1152.5" y="586" font-size="18" fill="#81421A" font-weight="500" text-anchor="middle">仅发送获准的图片</text>
+  <path d="M1296 642 H1009" fill="none" stroke="#9D5622" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#amber)" stroke-dasharray="8 5"/>
+  <text x="1152.5" y="632" font-size="18" fill="#81421A" font-weight="500" text-anchor="middle">返回识别文字</text>
+  <path d="M1009 686 H716" fill="none" stroke="#487467" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="862.5" y="676" font-size="18" fill="#173E35" font-weight="500" text-anchor="middle">复核后写回，保留原图</text>
+  <rect x="23" y="706" width="1394" height="47" rx="8" fill="#F5E6D1" stroke="none" stroke-width="1.5"/>
+  <text x="47" y="737" font-size="20" fill="#7B4116" font-weight="680" text-anchor="start">03    先说自己的理解，再讨论</text>
+  <text x="1390" y="737" font-size="17" fill="#6D411E" font-weight="450" text-anchor="end">知识草稿需要本人确认，温习作答前隐藏旧答案</text>
+  <path d="M148 798 H426" fill="none" stroke="#487467" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="287" y="788" font-size="18" fill="#173E35" font-weight="500" text-anchor="middle">写下理解，发起讨论</text>
+  <path d="M426 841 H716" fill="none" stroke="#487467" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="571" y="831" font-size="18" fill="#173E35" font-weight="500" text-anchor="middle">取回获准资料，核对原文</text>
+  <path d="M426 883 H1296" fill="none" stroke="#9D5622" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#amber)"/>
+  <text x="861" y="873" font-size="18" fill="#81421A" font-weight="500" text-anchor="middle">发送获准材料，应用可在本轮范围内再补查两轮</text>
+  <path d="M1296 927 H426" fill="none" stroke="#9D5622" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#amber)" stroke-dasharray="8 5"/>
+  <text x="861" y="917" font-size="18" fill="#81421A" font-weight="500" text-anchor="middle">流式回答，返回候选引用与知识草稿</text>
+  <path d="M426 927 H148" fill="none" stroke="#487467" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)" stroke-dasharray="8 5"/>
+  <text x="287" y="917" font-size="18" fill="#173E35" font-weight="500" text-anchor="middle">核对出处，展示草稿</text>
+  <path d="M148 971 H426" fill="none" stroke="#487467" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="287" y="961" font-size="18" fill="#173E35" font-weight="500" text-anchor="middle">修改并确认</text>
+  <path d="M426 971 H716" fill="none" stroke="#487467" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="571" y="961" font-size="18" fill="#173E35" font-weight="500" text-anchor="middle">保存知识、出处与温习计划</text>
+</svg>

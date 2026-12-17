@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="878" viewBox="0 0 1440 878" role="img" aria-labelledby="title desc">
+  <title id="title">掩卷 · 两台服务器的部署拓扑</title>
+  <desc id="desc">读者经 HTTPS 进入 A 机，API 和 Worker 通过内网 HTTPS 访问 B 机的模型接口。两台主机使用独立数据库，分别备份。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#487467"/></marker>
+    <marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#9D5622"/></marker>
+    <style>text{font-family:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+  </defs>
+  <rect x="0" y="0" width="1440" height="878" rx="0" fill="#FCFBF7" stroke="none" stroke-width="1.5"/>
+  <text x="38" y="59" font-size="28" fill="#115344" font-weight="700" text-anchor="start">掩卷  /  AfterRead</text>
+  <text x="315" y="60" font-size="28" fill="#173E35" font-weight="650" text-anchor="start">双机部署拓扑</text>
+  <text x="1400" y="55" font-size="18" fill="#49635D" font-weight="500" text-anchor="end">技术架构设计稿     ·     2026.12</text>
+  <rect x="34" y="94" width="722" height="596" rx="22" fill="#E8F1EB" stroke="#C7DDD0" stroke-width="1.5"/>
+  <rect x="942" y="94" width="464" height="596" rx="22" fill="#FAF0DF" stroke="#E8D4B5" stroke-width="1.5"/>
+  <rect x="60" y="120" width="44" height="44" rx="12" fill="#155343" stroke="none" stroke-width="1.5"/>
+  <text x="82" y="150" font-size="23" fill="white" font-weight="700" text-anchor="middle">A</text>
+  <text x="119" y="151" font-size="25" fill="#104E40" font-weight="700" text-anchor="start">阅读应用与私人资料</text>
+  <text x="728" y="150" font-size="17" fill="#3D6256" font-weight="500" text-anchor="end">AfterRead  ·  6 个常驻服务</text>
+  <rect x="968" y="120" width="44" height="44" rx="12" fill="#8F501D" stroke="none" stroke-width="1.5"/>
+  <text x="990" y="150" font-size="23" fill="white" font-weight="700" text-anchor="middle">B</text>
+  <text x="1029" y="151" font-size="25" fill="#78441B" font-weight="700" text-anchor="start">独立模型网关</text>
+  <text x="1380" y="150" font-size="17" fill="#855128" font-weight="500" text-anchor="end">3 个常驻服务</text>
+  <rect x="60" y="191" width="670" height="101" rx="13" fill="#FFFFFF" stroke="#BDD6CB" stroke-width="1.5"/>
+  <text x="395" y="235.5" font-size="22" fill="#124F40" font-weight="650" text-anchor="middle">读者入口  ·  Caddy</text>
+  <text x="395" y="266.5" font-size="17" fill="#425854" font-weight="400" text-anchor="middle">HTTPS  /  React 静态页面  /  同源 API 与事件流</text>
+  <rect x="968" y="191" width="412" height="101" rx="13" fill="#FFFFFF" stroke="#DBCAAE" stroke-width="1.5"/>
+  <text x="1174" y="235.5" font-size="22" fill="#80461D" font-weight="650" text-anchor="middle">网关入口  ·  Caddy</text>
+  <text x="1174" y="266.5" font-size="17" fill="#425854" font-weight="400" text-anchor="middle">应用接口与管理员入口分别放行</text>
+  <path d="M226 292 V347" fill="none" stroke="#487467" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M1174 292 V347" fill="none" stroke="#9D5622" stroke-width="2" stroke-linejoin="round" marker-end="url(#amber)"/>
+  <rect x="60" y="349" width="670" height="133" rx="14" fill="#fff" stroke="#BDD6CB" stroke-width="1.5"/>
+  <path d="M393 365V465" stroke="#D3E2D9" stroke-width="1.5"/>
+  <text x="226" y="390" font-size="24" fill="#104E40" font-weight="700" text-anchor="middle">FastAPI</text>
+  <text x="226" y="423" font-size="18" fill="#173E35" font-weight="400" text-anchor="middle">账号、阅读、知识与伴读</text>
+  <text x="226" y="453" font-size="17" fill="#46665B" font-weight="400" text-anchor="middle">Pydantic AI  /  AG-UI</text>
+  <text x="562" y="390" font-size="24" fill="#104E40" font-weight="700" text-anchor="middle">Oban Worker</text>
+  <text x="562" y="423" font-size="18" fill="#173E35" font-weight="400" text-anchor="middle">索引更新、识别与导出</text>
+  <text x="562" y="453" font-size="17" fill="#46665B" font-weight="400" text-anchor="middle">异步任务  /  定时维护</text>
+  <rect x="968" y="349" width="412" height="133" rx="13" fill="#FFFFFF" stroke="#DBCAAE" stroke-width="1.5"/>
+  <text x="1174" y="409.5" font-size="22" fill="#80461D" font-weight="650" text-anchor="middle">LiteLLM Proxy</text>
+  <text x="1174" y="440.5" font-size="17" fill="#425854" font-weight="400" text-anchor="middle">模型路由、用量、预算与管理界面</text>
+  <path d="M730 404 H785 Q796 404 796 393 V254 Q796 242 810 242 H966" fill="none" stroke="#9D5622" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#amber)"/>
+  <text x="879" y="277" font-size="18" fill="#894C20" font-weight="650" text-anchor="middle">内网 HTTPS</text>
+  <text x="879" y="314" font-size="17" fill="#80461D" font-weight="400" text-anchor="middle">模型目录</text>
+  <text x="879" y="340" font-size="17" fill="#80461D" font-weight="400" text-anchor="middle">获准的推理</text>
+  <text x="849" y="447" font-size="17" fill="#744C2D" font-weight="600" text-anchor="middle">A 向 B 发起请求</text>
+  <text x="849" y="478" font-size="17" fill="#425854" font-weight="400" text-anchor="middle">两库互不访问</text>
+  <path d="M226 482 V518 H562 V482" fill="none" stroke="#487467" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M226 518 H165 V553" fill="none" stroke="#487467" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M395 518 V553" fill="none" stroke="#487467" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M562 518 H625 V553" fill="none" stroke="#487467" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="60" y="555" width="210" height="105" rx="13" fill="#FFFFFF" stroke="#BDD6CB" stroke-width="1.5"/>
+  <text x="165" y="601.5" font-size="22" fill="#124F40" font-weight="650" text-anchor="middle">PostgreSQL</text>
+  <text x="165" y="632.5" font-size="17" fill="#425854" font-weight="400" text-anchor="middle">业务记录与队列</text>
+  <rect x="290" y="555" width="210" height="105" rx="13" fill="#FFFFFF" stroke="#BDD6CB" stroke-width="1.5"/>
+  <text x="395" y="601.5" font-size="22" fill="#124F40" font-weight="650" text-anchor="middle">Qdrant</text>
+  <text x="395" y="632.5" font-size="17" fill="#425854" font-weight="400" text-anchor="middle">全文与语义索引</text>
+  <rect x="520" y="555" width="210" height="105" rx="13" fill="#FFFFFF" stroke="#BDD6CB" stroke-width="1.5"/>
+  <text x="625" y="601.5" font-size="22" fill="#124F40" font-weight="650" text-anchor="middle">SeaweedFS</text>
+  <text x="625" y="632.5" font-size="17" fill="#425854" font-weight="400" text-anchor="middle">原图与私有附件</text>
+  <path d="M1174 482 V553" fill="none" stroke="#9D5622" stroke-width="2" stroke-linejoin="round" marker-end="url(#amber)"/>
+  <rect x="968" y="555" width="412" height="105" rx="13" fill="#FFFFFF" stroke="#DBCAAE" stroke-width="1.5"/>
+  <text x="1174" y="601.5" font-size="22" fill="#80461D" font-weight="650" text-anchor="middle">网关专用 PostgreSQL</text>
+  <text x="1174" y="632.5" font-size="17" fill="#425854" font-weight="400" text-anchor="middle">模型配置、虚拟密钥与用量</text>
+  <rect x="34" y="716" width="1372" height="131" rx="18" fill="#143E35" stroke="none" stroke-width="1.5"/>
+  <text x="60" y="757" font-size="20" fill="#D9EBDE" font-weight="650" text-anchor="start">运行边界</text>
+  <text x="205" y="757" font-size="19" fill="#F6FAF7" font-weight="400" text-anchor="start">A 机管理阅读权限。B 机按授权路由到外部模型 API。B 机停机时，A 机仍能记录、温习和查关键词。</text>
+  <path d="M60 781H1378" stroke="#41675F"/>
+  <text x="60" y="820" font-size="20" fill="#D9EBDE" font-weight="650" text-anchor="start">恢复边界</text>
+  <text x="205" y="820" font-size="19" fill="#F6FAF7" font-weight="400" text-anchor="start">两机分别加密备份到独立位置。恢复时先核对删除和撤权记录，再开放检索与模型调用。</text>
+</svg>

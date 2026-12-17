@@ -4,9 +4,11 @@ AI 驱动的个人阅读与成长平台。个性化荐书、深度伴读、知�
 
 > 掩卷沉思，读有所获。
 
-**当前阶段为产品设计与 PC 交互原型。** 原型可以离线试用，AI 对话、推荐和供应商连接使用模拟数据。正式应用尚未开发或部署。
+**当前阶段为技术架构评审与 PC 交互原型。** 原型可以离线试用，AI 对话、推荐和供应商连接使用模拟数据。正式应用尚未开发或部署。
 
-正式方案采用独立部署的 LiteLLM Proxy。管理员在 LiteLLM 中配置供应商和模型，掩卷通过 API 调用，读者按用途选择可用模型。原型中的供应商管理页仅保留为早期设计示例。
+首版分两台服务器部署。A 机运行 AfterRead 和阅读数据服务，B 机独立运行 LiteLLM Proxy。管理员在 LiteLLM 中配置供应商和模型，掩卷通过 API 调用，读者按用途选择可用模型。原型中的供应商管理页仅保留为早期设计示例。
+
+[技术架构设计总稿](docs/architecture.md) · [双机部署与恢复](docs/deployment.md) · [系统拓扑图](docs/diagrams/deployment.svg)
 
 ![掩卷首页，继续阅读《长安的荔枝》](docs/prototype/preview/01-今日.png)
 
@@ -27,6 +29,8 @@ AI 驱动的个人阅读与成长平台。个性化荐书、深度伴读、知�
 | 想了解什么 | 从这里开始 |
 | --- | --- |
 | 最新产品范围、核心规则和验收情境 | [当前产品说明](docs/product.md) |
+| 系统架构、代码组织、数据管理与跨机职责 | [技术架构设计总稿](docs/architecture.md) |
+| 容器、资源预算、备份恢复和版本回退 | [双机部署评审稿](docs/deployment.md) |
 | 如何邀请成员、找回账号和隔离不同读者的资料 | [内置账号与书房权限设计](docs/superpowers/specs/2026-12-16-account-access-design.md) |
 | 阅读工作区如何速记、整理知识、导出 Markdown 和展示 AI 回答 | [React 前端与混合编辑设计](docs/superpowers/specs/2026-12-16-frontend-design.md) |
 | 如何找回原话、检索近义笔记和核对引用 | [PostgreSQL 与 Qdrant 检索设计](docs/superpowers/specs/2026-12-16-retrieval-design.md) |

@@ -643,8 +643,8 @@ paths:
       - {$ref: '#/components/parameters/asset_id'}
       - {$ref: '#/components/parameters/q_variant'}
       responses:
-        '204':
-          description: 操作完成，无正文
+        '200':
+          description: 返回经授权的原图或缩略图
           content:
             image/png:
               schema: {type: string, format: binary}
@@ -1031,8 +1031,8 @@ paths:
       - {$ref: '#/components/parameters/ai_run_id'}
       - {$ref: '#/components/parameters/csrf'}
       responses:
-        '204':
-          description: 操作完成，无正文
+        '200':
+          description: 返回本次运行的 AG-UI 事件流
           content:
             text/event-stream:
               schema: {type: string}
@@ -2430,8 +2430,8 @@ paths:
       parameters:
       - {$ref: '#/components/parameters/job_id'}
       responses:
-        '204':
-          description: 操作完成，无正文
+        '200':
+          description: 返回已重新核验权限的导出文件
           content:
             text/markdown:
               schema: {type: string}

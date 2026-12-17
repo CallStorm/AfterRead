@@ -136,8 +136,19 @@ for url, methods in spec["paths"].items():
             assert op.get("security", spec["security"]) == spec["security"], key
         assert "reader_id" not in str(deref(op.get("requestBody", {})))
         inspect(op.get("requestBody", {}).get("content", {}))
-        for value in op["responses"].values():
-            inspect(value.get("content", {}))
+        for status, value in op["responses"].items():
+            response_media = deref(value).get("content", {})
+            if status in {"204", "205", "304"} or status.startswith("1"):
+                assert not response_media, (key, status, "此状态不允许响应正文")
+            inspect(response_media)
+
+for key, media in {
+    "readAsset": {"image/png", "image/jpeg", "image/webp"},
+    "streamRun": {"text/event-stream"},
+    "downloadExport": {"text/markdown", "application/zip"},
+}.items():
+    success = ops[key]["responses"].get("200", {})
+    assert media <= set(deref(success).get("content", {})), (key, "缺少 200 响应或媒体类型")
 print(
     "OpenAPI OK, operations / paths / schemas",
     len(ops),

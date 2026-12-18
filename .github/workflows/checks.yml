@@ -1,0 +1,40 @@
+name: Checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.26"
+          python-version: "3.13"
+      - name: Validate API examples and delivery plan
+        run: |
+          uv run docs/api/check_contract.py
+          uv run docs/superpowers/plans/check_plan.py
+      - name: Build web
+        run: |
+          npm --prefix web ci
+          npm --prefix web run build
+      - name: Check implemented operations and run PostgreSQL tests
+        run: |
+          uv sync --project backend --locked
+          uv run --project backend --locked pytest backend/tests -q
+      - name: Check browser boot and recovery through Caddy
+        run: |
+          uv run --project backend --locked playwright install --with-deps chromium
+          uv run --project backend --locked pytest e2e/test_boot.py -q

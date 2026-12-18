@@ -1,0 +1,32 @@
+:80 {
+	header Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+	header X-Content-Type-Options nosniff
+
+	@stream {
+		method POST
+		path_regexp stream ^/api/v1/ai-runs/[^/]+/stream$
+	}
+	handle @stream {
+		reverse_proxy api:8000 {
+			flush_interval -1
+		}
+	}
+
+	@api path /api/v1 /api/v1/*
+	handle @api {
+		reverse_proxy api:8000
+	}
+
+	@ready {
+		method GET
+		path /health/ready
+	}
+	handle @ready {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		root * /srv
+		file_server
+	}
+}

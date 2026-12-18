@@ -1,0 +1,11 @@
+**
+!package.json
+!package-lock.json
+!index.html
+!vite.config.ts
+!tsconfig.json
+!src/**/*.ts
+!src/**/*.tsx
+!src/**/*.css
+!src/mark.svg
+!src/lychee.png

@@ -11,6 +11,22 @@ x-runtime: &runtime
     AFTERREAD_DISPATCH_MODE: transaction
 
 services:
+  web:
+    build:
+      context: ../../web
+      dockerfile: ../deploy/afterread/web.Dockerfile
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:${AFTERREAD_DEV_WEB_PORT:-18080}:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
   postgres:
     image: postgres:17
     environment:

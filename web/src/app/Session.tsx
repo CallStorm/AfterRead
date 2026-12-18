@@ -20,8 +20,9 @@ export function Session() {
   const channel = useRef<BroadcastChannel | null>(null)
   const request = useRef<AbortController | null>(null)
   const identity = useRef<string | undefined>(undefined)
+  const pendingBroadcast = useRef(false)
 
-  const install = useCallback((next?: Snapshot, notify = false) => {
+  const install = useCallback((next?: Snapshot) => {
     request.current?.abort()
     if (identity.current !== next?.csrf_token) {
       cache.clear()
@@ -29,10 +30,11 @@ export function Session() {
     }
     setError('')
     setState(next)
-    if (notify) channel.current?.postMessage('changed')
   }, [cache])
 
   const sync = useCallback(async (notify = false) => {
+    // A foreground refresh may replace the request that started the transition.
+    pendingBroadcast.current ||= notify
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
@@ -40,11 +42,16 @@ export function Session() {
       // A cookie-less GET can set a new anonymous cookie for the entire origin.
       const read = () => api<Snapshot>('/session', { signal: controller.signal })
       const next = await navigator.locks.request('afterread-session', { signal: controller.signal }, read)
-      if (!controller.signal.aborted) install(next, notify)
+      if (controller.signal.aborted) return
+      install(next)
     } catch (err) {
       if (controller.signal.aborted) return
-      install(undefined, notify)
+      install()
       setError(messageFor(err, '无法读取登录状态，请重试。'))
+    }
+    if (pendingBroadcast.current) {
+      pendingBroadcast.current = false
+      channel.current?.postMessage('changed')
     }
   }, [install])
 

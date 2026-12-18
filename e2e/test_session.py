@@ -139,3 +139,32 @@ def test_tabs_share_new_anonymous_session_after_logout(accounts, shared_page):
     submit_login(page, "peach")
     for tab in (page, other):
         expect(tab.get_by_text("桃子", exact=False)).to_be_visible()
+
+
+def test_foreground_refresh_inherits_pending_logout(accounts, shared_page):
+    peer = shared_page
+    peer.goto(accounts)
+    submit_login(peer, "lily")
+    expect(peer.get_by_text("荔枝", exact=False)).to_be_visible()
+    tab = peer.context.new_page()
+    tab.goto(accounts)
+    expect(tab.get_by_text("荔枝", exact=False)).to_be_visible()
+    tab.bring_to_front()
+    # Re-enter sync exactly once while the first post-logout GET is in flight.
+    tab.evaluate("""() => {
+        const send = window.fetch
+        window.fetch = (url, options) => {
+            const response = send(url, options)
+            if (url === '/api/v1/session' && options.method === 'GET') {
+                window.fetch = send
+                document.dispatchEvent(new Event('visibilitychange'))
+                window.interrupted = options.signal.aborted
+            }
+            return response
+        }
+    }""")
+    tab.get_by_role("button", name="退出登录").click()
+    expect(tab.get_by_label("登录名", exact=True)).to_be_visible()
+    assert tab.evaluate("window.interrupted")
+    expect(peer.get_by_label("登录名", exact=True)).to_be_visible()
+    expect(peer.get_by_text("荔枝", exact=False)).to_have_count(0)

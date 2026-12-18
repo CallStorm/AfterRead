@@ -4,11 +4,11 @@ AI 驱动的个人阅读与成长平台。个性化荐书、深度伴读、知�
 
 > 掩卷沉思，读有所获。
 
-**当前阶段为技术架构评审与 PC 交互原型。** 原型可以离线试用，AI 对话、推荐和供应商连接使用模拟数据。正式应用尚未开发或部署。
+**当前阶段为实施计划评审与 PC 交互原型。** 原型可以离线试用，AI 对话、推荐和供应商连接使用模拟数据。正式应用尚未开发或部署。
 
 首版分两台服务器部署。A 机运行 AfterRead 和阅读数据服务，B 机独立运行 LiteLLM Proxy。管理员在 LiteLLM 中配置供应商和模型，掩卷通过 API 调用，读者按用途选择可用模型。原型中的供应商管理页仅保留为早期设计示例。
 
-[技术架构设计总稿](docs/architecture.md) · [数据库设计](docs/database.md) · [API 设计](docs/api.md) · [双机部署与恢复](docs/deployment.md) · [系统拓扑图](docs/diagrams/deployment.svg)
+[首版实施计划](docs/implementation.md) · [技术架构设计总稿](docs/architecture.md) · [数据库设计](docs/database.md) · [API 设计](docs/api.md) · [双机部署与恢复](docs/deployment.md) · [系统拓扑图](docs/diagrams/deployment.svg)
 
 ![掩卷首页，继续阅读《长安的荔枝》](docs/prototype/preview/01-今日.png)
 
@@ -28,6 +28,7 @@ AI 驱动的个人阅读与成长平台。个性化荐书、深度伴读、知�
 
 | 想了解什么 | 从这里开始 |
 | --- | --- |
+| 分几步交付、从哪里开始、何时可以试读 | [七阶段总览与验收](docs/implementation.md) · [M0 工程与运行环境](docs/superpowers/plans/2026-12-17-m0-foundation.md) · [M3 无模型试读](docs/superpowers/plans/2026-12-17-m3-knowledge.md) |
 | 最新产品范围、核心规则和验收情境 | [当前产品说明](docs/product.md) |
 | 系统架构、代码组织、数据管理与跨机职责 | [技术架构设计总稿](docs/architecture.md) |
 | 重读时如何修订知识、保留旧答案和行动依据 | [数据库设计与生命周期](docs/database.md) · [核心关系图](docs/diagrams/reading-erd.svg) · [完整表结构](docs/database/afterread.dbml) |

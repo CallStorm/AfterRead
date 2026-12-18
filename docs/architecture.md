@@ -4,7 +4,7 @@
 
 **两台服务器分别部署。** A 机维护读者的书房，B 机独立运行 LiteLLM Proxy。读者只登录 AfterRead。即使 B 机停机，A 机仍能保存文字和截图、查询关键词、打开原始记录、温习和记录实践。
 
-[产品范围](product.md) · [数据库设计](database.md) · [API 与流式事件](api.md) · [部署、容量与恢复](deployment.md) · [双机拓扑大图](diagrams/deployment.svg) · [阅读流程大图](diagrams/reading-flow.svg)
+[产品范围](product.md) · [数据库设计](database.md) · [API 与流式事件](api.md) · [实施与验收计划](implementation.md) · [部署、容量与恢复](deployment.md) · [双机拓扑大图](diagrams/deployment.svg) · [阅读流程大图](diagrams/reading-flow.svg)
 
 ## 1. 决策范围
 

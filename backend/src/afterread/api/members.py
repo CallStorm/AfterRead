@@ -63,7 +63,8 @@ class Activate(BaseModel):
 
 
 class RecoveryCode(BaseModel):
-    recovery_code: str
+    model_config = ConfigDict(frozen=True)
+    recovery_code: str = Field(repr=False)
 
 
 class Member(BaseModel):

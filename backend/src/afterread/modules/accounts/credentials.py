@@ -16,9 +16,13 @@ def login_key(value: str) -> str:
     return key
 
 
-def hash_password(value: str) -> str:
+def validate_password(value: str) -> None:
     if not 12 <= len(value) <= 1024 or not value.strip():
         raise ValueError("请使用 12 至 1024 个字符的密码")
+
+
+def hash_password(value: str) -> str:
+    validate_password(value)
     return passwords.hash(value)
 
 

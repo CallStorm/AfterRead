@@ -25,4 +25,8 @@ async def open_oban(*, consume: bool = False) -> AsyncIterator[Oban]:
 async def enqueue(oban: Oban, conn: AsyncConnection, job: Job) -> Job:
     if not conn.in_transaction():
         raise ValueError("Enqueue requires an active business transaction")
+    # SQLAlchemy tracks a logical transaction even in driver autocommit mode.
+    raw = await conn.get_raw_connection()
+    if raw.driver_connection.autocommit:
+        raise ValueError("Enqueue cannot use an autocommit connection")
     return await oban.enqueue(job, conn=conn)

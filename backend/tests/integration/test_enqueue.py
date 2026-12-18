@@ -119,3 +119,23 @@ def test_transaction_rollback_commit_and_worker_restart(postgres, monkeypatch):
         assert observer.execute(
             "SELECT state, attempt FROM oban.oban_jobs ORDER BY id"
         ).fetchall() == [("completed", 1), ("completed", 1)]
+
+
+def test_enqueue_rejects_autocommit_inside_sqlalchemy_transaction(postgres):
+    migrate()
+
+    async def submit():
+        engine = create_async_engine(
+            sqlalchemy_url(database_url()), isolation_level="AUTOCOMMIT"
+        )
+        try:
+            async with open_oban() as oban, engine.begin() as conn:
+                assert conn.in_transaction()
+                with pytest.raises(ValueError, match="autocommit"):
+                    await enqueue(oban, conn, ProcessMarker.new({"id": 1}))
+        finally:
+            await engine.dispose()
+
+    asyncio.run(submit(), loop_factory=asyncio.SelectorEventLoop)
+    with psycopg.connect(database_url()) as observer:
+        assert observer.execute("SELECT count(*) FROM oban.oban_jobs").fetchone() == (0,)

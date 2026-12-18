@@ -11,9 +11,11 @@ def postgres(monkeypatch):
     """Run a fresh PostgreSQL 17 instance. Never reuse a caller's database."""
     compose = Path(__file__).resolve().parents[3] / "deploy/afterread/compose.dev.yaml"
     project = f"afterread-test-{secrets.token_hex(8)}"
-    env = dict(os.environ, AFTERREAD_DEV_DB_PORT="0")
+    env = dict(os.environ, COMPOSE_DISABLE_ENV_FILE="1")
     for role in ("DB", "MIGRATE", "APP"):
         env[f"AFTERREAD_DEV_{role}_PASSWORD"] = secrets.token_hex(32)
+    for service in ("DB", "API", "WEB"):
+        env[f"AFTERREAD_DEV_{service}_PORT"] = "0"
 
     def docker(*args):
         return subprocess.check_output(

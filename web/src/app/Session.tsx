@@ -4,6 +4,7 @@ import { api, ApiError, messageFor } from '../clients/http'
 import landscape from '../lychee.png'
 import { Activate } from '../features/settings/Activate'
 import { Members } from '../features/settings/Members'
+import { Recover, Security } from '../features/settings/Security'
 
 export type Account = {
   account_id: string
@@ -106,7 +107,7 @@ function SignIn({ token, onLogin }: { token: string; onLogin: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [visible, setVisible] = useState(false)
-  const [activate, setActivate] = useState(false)
+  const [screen, setScreen] = useState<'activate' | 'recover'>()
   const pending = useRef<AbortController | null>(null)
 
   useEffect(() => () => pending.current?.abort(), [])
@@ -135,7 +136,8 @@ function SignIn({ token, onLogin }: { token: string; onLogin: () => void }) {
     }
   }
 
-  if (activate) return <Activate token={token} onBack={onLogin} />
+  if (screen === 'activate') return <Activate token={token} onBack={onLogin} />
+  if (screen === 'recover') return <Recover token={token} onSessionEnd={onLogin} />
   return (
     <main className="scene entry">
       <img className="landscape" src={landscape} alt="" />
@@ -163,7 +165,8 @@ function SignIn({ token, onLogin }: { token: string; onLogin: () => void }) {
           <button type="submit" disabled={busy}>{busy ? '正在登录…' : '登录'}</button>
         </form>
         <div className="sign-links">
-          <button type="button" className="quiet" disabled={busy} onClick={() => setActivate(true)}>有邀请码，激活账号</button>
+          <button type="button" className="quiet" disabled={busy} onClick={() => setScreen('activate')}>有邀请码，激活账号</button>
+          <button type="button" className="quiet" disabled={busy} onClick={() => setScreen('recover')}>忘记密码</button>
         </div>
       </div>
     </main>
@@ -250,6 +253,7 @@ function Study({ account, token, onExpired }: { account: Account; token: string;
         )}
       </section>
       {account.role === 'admin' && <Members accountId={account.account_id} token={token} onExpired={onExpired} />}
+      <Security token={token} onSessionEnd={onExpired} />
     </main>
   )
 }

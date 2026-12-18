@@ -23,6 +23,11 @@
 .panel > small[role="status"] { color: #155444; }
 .member .row-actions { justify-content: end; }
 .member > div:first-child { min-width: 0; }
+.security-form { max-width: 420px; padding-bottom: 12px; }
+.security-form h3 { font-size: 16px; margin: 0; }
+.security-form .account-form { gap: 14px; margin: 20px 0 0; }
+.security-result p { font-size: 17px; line-height: 1.6; }
+.account-form small, .security-menu small { line-height: 1.6; }
 @media(max-width: 680px) {
   .member-form { grid-template-columns: minmax(0,1fr); }
   .member { flex-wrap: wrap; }

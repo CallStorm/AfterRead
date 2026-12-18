@@ -77,7 +77,7 @@ function CredentialForm({ mode, token, onSessionEnd, onBack }: Props & { mode: M
         <label>确认新密码<input name="confirm" type="password" autoComplete="new-password"
           minLength={12} maxLength={1024} placeholder="请再输入一次" required /></label>
       </>}
-      <small>{rotate ? '新码只显示一次，换发后旧恢复码立即失效。' : '修改成功后，所有设备都需要重新登录。'}</small>
+      <small>{rotate ? '新码只显示一次，换发后旧恢复码立即失效。' : '新密码不能与旧密码相同。修改后所有设备都需要重新登录。'}</small>
       {error && <small role="alert">{error}</small>}
       <button type="submit" disabled={busy}>{busy ? '正在提交…' : commands[mode]}</button>
       <button type="button" className="quiet" disabled={busy} onClick={onBack}>{anonymous ? '返回登录' : '取消'}</button>

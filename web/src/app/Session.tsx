@@ -136,8 +136,10 @@ function SignIn({ token, onLogin }: { token: string; onLogin: () => void }) {
     }
   }
 
-  if (screen === 'activate') return <Activate token={token} onBack={onLogin} />
-  if (screen === 'recover') return <Recover token={token} onSessionEnd={onLogin} />
+  // Anonymous navigation must leave an unsaved recovery code in another tab intact.
+  const backToLogin = () => setScreen(undefined)
+  if (screen === 'activate') return <Activate token={token} onBack={backToLogin} />
+  if (screen === 'recover') return <Recover token={token} onSessionEnd={backToLogin} />
   return (
     <main className="scene entry">
       <img className="landscape" src={landscape} alt="" />

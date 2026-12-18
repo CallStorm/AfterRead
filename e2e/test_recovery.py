@@ -1,3 +1,4 @@
+import pytest
 from playwright.sync_api import expect
 
 from .test_members import button
@@ -12,8 +13,8 @@ def field(tab, label):
     return tab.get_by_label(label, exact=True)
 
 
-def login(tab, password):
-    field(tab, "登录名").fill("lily")
+def login(tab, name, password):
+    field(tab, "登录名").fill(name)
     field(tab, "密码").fill(password)
     button(tab, "登录").click()
 
@@ -40,7 +41,8 @@ def receipt(tab):
     return code
 
 
-def test_two_windows_use_one_recovery_code(accounts, workspace, page):
+@pytest.mark.parametrize("name, shared", [("lily", False), ("peach", True)])
+def test_two_windows_use_one_recovery_code(accounts, workspace, page, name, shared):
     _, docker = workspace
     browser = page.context.browser
     second = browser.new_page()
@@ -48,7 +50,7 @@ def test_two_windows_use_one_recovery_code(accounts, workspace, page):
     session = accounts + "/api/v1/session"
     for tab in (page, second):
         tab.goto(accounts)
-        submit_login(tab, "lily")
+        submit_login(tab, name)
         expect(button(tab, "换发恢复码")).to_be_visible()
     owner = page.request.get(session).json()["account"]
     button(page, "换发恢复码").click()
@@ -69,7 +71,7 @@ def test_two_windows_use_one_recovery_code(accounts, workspace, page):
     for tab in (page, second):
         assert tab.request.get(devices).status == 401
         tab.reload()
-        login(tab, CHANGED)
+        login(tab, name, CHANGED)
         expect(button(tab, "修改密码")).to_be_visible()
 
     # Release the two real browser requests together without altering their bodies.
@@ -81,13 +83,15 @@ def test_two_windows_use_one_recovery_code(accounts, workspace, page):
             for request in pending:
                 request.continue_()
 
-    left, right = [browser.new_page(viewport={"width": 375, "height": 740}) for _ in range(2)]
+    viewport = {"width": 375, "height": 740}
+    left = browser.new_context(viewport=viewport).new_page()
+    right = left.context.new_page() if shared else browser.new_page(viewport=viewport)
     endpoint = accounts + "/api/v1/recoveries"
     for tab in (left, right):
         tab.route(endpoint, hold, times=1)
         tab.goto(accounts)
         button(tab, "忘记密码").click()
-        field(tab, "登录名").fill("lily")
+        field(tab, "登录名").fill(name)
         field(tab, "恢复码").fill(original)
         new_password(tab, RESET)
 
@@ -101,18 +105,29 @@ def test_two_windows_use_one_recovery_code(accounts, workspace, page):
     expect(loser.get_by_role("alert")).to_be_visible()
     fresh = receipt(winner)
     assert fresh != original
+    # Returning to login must not clear the other tab's unsaved receipt.
+    button(loser, "返回登录").click()
+    expect(button(loser, "登录")).to_be_visible()
+    assert receipt(winner) == fresh
+    button(loser, "有邀请码，激活账号").click()
+    button(loser, "返回登录").click()
+    expect(button(loser, "登录")).to_be_visible()
     winner.bring_to_front()
     with winner.expect_response(session):
         winner.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     assert receipt(winner) == fresh
     for tab in (page, second, winner, loser):
         assert tab.request.get(devices).status == 401
+    button(loser, "忘记密码").click()
     button(winner, "我已保存，返回登录").click()
     expect(field(winner, "恢复码")).to_have_count(0)
-    login(winner, CHANGED)
+    expect(button(loser, "重置密码")).to_be_visible()
+    login(winner, name, CHANGED)
     expect(winner.get_by_role("alert")).to_be_visible()
-    login(winner, RESET)
+    login(winner, name, RESET)
     expect(button(winner, "修改密码")).to_be_visible()
+    if shared:
+        expect(button(loser, "修改密码")).to_be_visible()
     assert winner.request.get(session).json()["account"] == owner
     winner.reload()
     expect(button(winner, "修改密码")).to_be_visible()

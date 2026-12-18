@@ -32,16 +32,18 @@ export function Session() {
     if (notify) channel.current?.postMessage('changed')
   }, [cache])
 
-  const sync = useCallback(async () => {
+  const sync = useCallback(async (notify = false) => {
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
     try {
-      const next = await api<Snapshot>('/session', { signal: controller.signal })
-      if (!controller.signal.aborted) install(next)
+      // A cookie-less GET can set a new anonymous cookie for the entire origin.
+      const read = () => api<Snapshot>('/session', { signal: controller.signal })
+      const next = await navigator.locks.request('afterread-session', { signal: controller.signal }, read)
+      if (!controller.signal.aborted) install(next, notify)
     } catch (err) {
       if (controller.signal.aborted) return
-      install()
+      install(undefined, notify)
       setError(messageFor(err, '无法读取登录状态，请重试。'))
     }
   }, [install])
@@ -70,40 +72,56 @@ export function Session() {
       <img className="landscape" src={landscape} alt="" />
       <div className="intro" role="status">
         <h1>{error || '正在打开书房'}</h1>
-        {error && <button type="button" onClick={sync}>重新连接</button>}
+        {error && <button type="button" onClick={() => void sync()}>重新连接</button>}
       </div>
     </main>
   )
 
+  // Ignore completions from an unmounted page. Re-read the current Cookie after
+  // login or logout and broadcast only once the replacement session is ready.
+  const changed = () => {
+    if (identity.current !== state.csrf_token) return
+    install()
+    void sync(true)
+  }
+
   if (!state.account) return (
-    <SignIn key={state.csrf_token} token={state.csrf_token} onLogin={next => install(next, true)} />
+    <SignIn key={state.csrf_token} token={state.csrf_token} onLogin={changed} />
   )
 
   return <Study key={state.csrf_token} token={state.csrf_token} account={state.account}
-    onExpired={() => { install(undefined, true); void sync() }} />
+    onExpired={changed} />
 }
 
-function SignIn({ token, onLogin }: { token: string; onLogin: (state: Snapshot) => void }) {
+function SignIn({ token, onLogin }: { token: string; onLogin: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [visible, setVisible] = useState(false)
+  const pending = useRef<AbortController | null>(null)
+
+  useEffect(() => () => pending.current?.abort(), [])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy) return
+    if (pending.current) return
+    const controller = new AbortController()
+    pending.current = controller
     const form = new FormData(event.currentTarget)
     setBusy(true)
     setError('')
     try {
-      const next = await api<Snapshot>('/session', {
+      await api<Snapshot>('/session', {
+        signal: controller.signal,
         method: 'POST', token, body: { login_name: String(form.get('login_name')).trim(), password: form.get('password') },
       })
-      onLogin(next)
+      if (!controller.signal.aborted) onLogin()
     } catch (err) {
+      if (controller.signal.aborted) return
       setError(messageFor(err, err instanceof ApiError && err.status === 401
         ? '登录名或密码不正确，请再试一次。' : '登录未完成，请稍后重试。'))
     } finally {
-      setBusy(false)
+      pending.current = null
+      if (!controller.signal.aborted) setBusy(false)
     }
   }
 

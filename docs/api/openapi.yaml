@@ -2735,6 +2735,8 @@ components:
         login_name: {type: string, minLength: 1}
         status: {type: string, enum: [invited, active, disabled, closed]}
         role: {type: string, enum: [admin, reader]}
+        invitation_id: {type: string, format: uuid, description: 仅有有效待激活邀请时返回，供撤销使用。}
+        invitation_expires_at: {type: string, format: date-time, description: 仅有有效待激活邀请时返回。}
 
     MemberPage:
       type: object

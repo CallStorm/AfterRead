@@ -46,7 +46,7 @@ def reader_transaction(conn: psycopg.Connection, token: str):
         yield bind_reader(conn, token)
 
 
-def bind_reader(conn: psycopg.Connection, token: str) -> Reader | None:
+def bind_reader(conn: psycopg.Connection, token: str, *, touch: bool = True) -> Reader | None:
     """Bind a verified token for the remainder of this transaction only."""
     if conn.info.transaction_status != psycopg.pq.TransactionStatus.INTRANS:
         raise RuntimeError("bind_reader requires a transaction")
@@ -57,6 +57,9 @@ def bind_reader(conn: psycopg.Connection, token: str) -> Reader | None:
     if not row or not active_session(*row[2:]):
         return None
     reader = Reader(row[0], row[1], row[3])
+    if not touch:
+        # Security writes must acquire account locks before session locks.
+        return reader
     conn.execute("""
         UPDATE login_sessions SET seen_at = now()
         WHERE reader_id = %s AND id = %s AND seen_at < now() - interval '1 minute'

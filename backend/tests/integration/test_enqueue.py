@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from oban import worker
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from afterread.adapters.postgres import migrate, sqlalchemy_url
+from afterread.adapters.postgres import migrate, migration_heads, sqlalchemy_url
 from afterread.api.main import create_app
 from afterread.jobs.dispatch import enqueue, open_oban
 from afterread.settings import database_url
@@ -25,7 +25,7 @@ def test_only_current_migrations_are_ready(postgres):
         assert client.get("/health/ready").status_code == 200
         with psycopg.connect(database_url(), autocommit=True) as app:
             assert app.execute("SELECT version_num FROM alembic_version").fetchall() == [
-                ("0000",)
+                (next(iter(migration_heads())),)
             ]
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
                 app.execute("CREATE TABLE public.unauthorized (id int)")

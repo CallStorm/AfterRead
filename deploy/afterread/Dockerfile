@@ -12,4 +12,4 @@ ENV ALEMBIC_CONFIG=/app/alembic.ini
 RUN uv sync --locked --no-dev --no-editable
 
 USER 10001
-CMD ["uvicorn", "afterread.api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "afterread.api.main:create_app", "--factory", "--no-access-log", "--host", "0.0.0.0", "--port", "8000"]

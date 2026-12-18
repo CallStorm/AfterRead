@@ -1,9 +1,10 @@
 import asyncio
 
-from fastapi import FastAPI, Response
+from fastapi import Depends, FastAPI, Response
 
 from afterread.api.errors import install_handlers, problem_response
 from afterread.api.health import database_ready
+from afterread.api.session import SessionError, protect, router
 from afterread.settings import database_url
 
 READY_TIMEOUT_SECONDS = 3
@@ -13,6 +14,11 @@ def create_app() -> FastAPI:
     app = FastAPI(openapi_url=None)
     install_handlers(app)
     url = database_url()
+    app.include_router(router, prefix="/api/v1", dependencies=[Depends(protect)])
+
+    @app.exception_handler(SessionError)
+    async def session_error(request, exc: SessionError):
+        return problem_response(exc.status, exc.code)
 
     @app.get("/health/live", include_in_schema=False)
     async def live() -> Response:

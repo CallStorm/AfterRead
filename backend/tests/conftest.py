@@ -9,7 +9,7 @@ import pytest
 @pytest.fixture
 def postgres(monkeypatch):
     """Run a fresh PostgreSQL 17 instance. Never reuse a caller's database."""
-    compose = Path(__file__).resolve().parents[3] / "deploy/afterread/compose.dev.yaml"
+    compose = Path(__file__).resolve().parents[2] / "deploy/afterread/compose.dev.yaml"
     project = f"afterread-test-{secrets.token_hex(8)}"
     env = dict(os.environ, COMPOSE_DISABLE_ENV_FILE="1")
     for role in ("DB", "MIGRATE", "APP"):

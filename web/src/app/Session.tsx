@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, messageFor } from '../clients/http'
 import landscape from '../lychee.png'
+import { Activate } from '../features/settings/Activate'
+import { Members } from '../features/settings/Members'
 
 export type Account = {
   account_id: string
@@ -104,6 +106,7 @@ function SignIn({ token, onLogin }: { token: string; onLogin: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [visible, setVisible] = useState(false)
+  const [activate, setActivate] = useState(false)
   const pending = useRef<AbortController | null>(null)
 
   useEffect(() => () => pending.current?.abort(), [])
@@ -132,6 +135,7 @@ function SignIn({ token, onLogin }: { token: string; onLogin: () => void }) {
     }
   }
 
+  if (activate) return <Activate token={token} onBack={onLogin} />
   return (
     <main className="scene entry">
       <img className="landscape" src={landscape} alt="" />
@@ -158,6 +162,9 @@ function SignIn({ token, onLogin }: { token: string; onLogin: () => void }) {
           {error && <small role="alert">{error}</small>}
           <button type="submit" disabled={busy}>{busy ? '正在登录…' : '登录'}</button>
         </form>
+        <div className="sign-links">
+          <button type="button" className="quiet" disabled={busy} onClick={() => setActivate(true)}>有邀请码，激活账号</button>
+        </div>
       </div>
     </main>
   )
@@ -242,6 +249,7 @@ function Study({ account, token, onExpired }: { account: Account; token: string;
           </button>
         )}
       </section>
+      {account.role === 'admin' && <Members accountId={account.account_id} token={token} onExpired={onExpired} />}
     </main>
   )
 }

@@ -1,0 +1,33 @@
+.secret { position: relative; min-width: 0; }
+.secret textarea {
+  display: block; width: 100%; resize: vertical; min-height: 92px; margin-top: 12px;
+  font: 15px/1.55 Consolas, monospace; overflow-wrap: anywhere; word-break: break-all;
+  padding: 10px 12px; color: #213d34; background: #fffefa;
+  border: 1px solid #d6d4c5; border-radius: 9px;
+}
+.secret button { position: absolute; right: 0; top: -9px; }
+.receipt { grid-template-columns: minmax(0,1fr); }
+.receipt small { line-height: 1.8; }
+.sign-links, .row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sign-links { margin-top: 13px; justify-content: space-between; max-width: 360px; }
+.sign-links button.quiet { font-size: 14px; padding-inline: 0; }
+.member-form, .member-receipt {
+  margin: 0 0 16px; padding: 20px; background: #f6f6ed; border-radius: 12px;
+  max-width: 610px;
+}
+.member-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.member-receipt strong { overflow-wrap: anywhere; }
+.member-receipt button:last-child { justify-self: start; }
+.member .warning { color: #963c26; }
+.panel > small { margin-bottom: 15px; }
+.panel > small[role="status"] { color: #155444; }
+.member .row-actions { justify-content: end; }
+.member > div:first-child { min-width: 0; }
+@media(max-width: 680px) {
+  .member-form { grid-template-columns: minmax(0,1fr); }
+  .member { flex-wrap: wrap; }
+  .member .row-actions { justify-content: start; }
+  .member-form, .member-receipt { padding: 14px; }
+  .row-actions button.quiet { padding-inline: 3px; }
+  .sign-links { margin-inline: auto; }
+}

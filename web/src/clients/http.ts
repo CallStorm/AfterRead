@@ -30,20 +30,21 @@ export class ApiError extends Error {
 
 export async function api<T>(
   path: string,
-  options: { method?: 'POST' | 'DELETE'; token?: string; body?: unknown; key?: string; signal?: AbortSignal } = {},
+  options: { method?: 'POST' | 'PUT' | 'DELETE'; token?: string; body?: unknown; key?: string; signal?: AbortSignal } = {},
 ): Promise<T> {
   const { method, token, body, signal } = options
   if (method && !token) throw new ApiError(403, 'CSRF_INVALID')
-  const timeout = AbortSignal.timeout(15000)
+  const binary = body instanceof Blob
+  const timeout = AbortSignal.timeout(binary ? 60000 : 15000)
   const response = await fetch('/api/v1' + path, {
     method: method ?? 'GET', credentials: 'same-origin', mode: 'same-origin',
     cache: 'no-store', redirect: 'error', signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     headers: {
       ...(token && { 'X-CSRF-Token': token }),
       ...(options.key && { 'Idempotency-Key': options.key }),
-      ...(body !== undefined && { 'Content-Type': 'application/json' }),
+      ...(body !== undefined && { 'Content-Type': binary ? body.type : 'application/json' }),
     },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: binary ? body : body !== undefined ? JSON.stringify(body) : undefined,
   })
   if (!response.ok) {
     const problem = await response.json().catch(() => null)

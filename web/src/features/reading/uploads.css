@@ -1,0 +1,12 @@
+.uploads, .attachment, .file-picker { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.attachment { padding: 6px 8px; border: 1px solid #dfe4d9; border-radius: 9px; background: #fff; }
+.attachment img { display: block; height: 58px; width: 46px; border-radius: 4px; object-fit: cover; }
+.attachment button.quiet { font-size: 13px; padding: 0 4px; }
+.attachment small { overflow-wrap: anywhere; }
+.file-picker {
+  position: relative; cursor: pointer; min-height: 42px; padding: 0 14px;
+  border: 1px dashed #7a9e8c; color: #155444; background: #f9fbf7; font-size: 14px; border-radius: 8px;
+}
+.file-picker input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.file-picker:focus-within { outline: 3px solid #287861; outline-offset: 3px; }
+.file-picker:hover { background: #edf5ee; }

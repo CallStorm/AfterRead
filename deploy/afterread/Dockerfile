@@ -6,6 +6,9 @@ ENV PATH="/app/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 COPY src/ src/
+COPY migrations/ migrations/
+COPY alembic.ini ./
+ENV ALEMBIC_CONFIG=/app/alembic.ini
 RUN uv sync --locked --no-dev --no-editable
 
 USER 10001

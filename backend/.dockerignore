@@ -2,6 +2,8 @@
 !pyproject.toml
 !uv.lock
 !src
+!alembic.ini
+!migrations
 **/__pycache__/
 **/*.pyc
 **/.env*

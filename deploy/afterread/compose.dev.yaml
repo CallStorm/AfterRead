@@ -1,4 +1,14 @@
-name: afterread-m01
+name: afterread-dev
+
+x-runtime: &runtime
+  image: ${COMPOSE_PROJECT_NAME}-backend
+  pull_policy: never
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+  environment:
+    AFTERREAD_DATABASE_URL: postgresql://afterread_app:${AFTERREAD_DEV_APP_PASSWORD:?}@postgres:5432/afterread_dev
+    AFTERREAD_DISPATCH_MODE: transaction
 
 services:
   postgres:
@@ -6,26 +16,38 @@ services:
     environment:
       POSTGRES_DB: afterread_dev
       POSTGRES_USER: afterread_dev
-      POSTGRES_PASSWORD: ${AFTERREAD_DEV_DB_PASSWORD:?Generate a local password per .env.example}
+      POSTGRES_PASSWORD: ${AFTERREAD_DEV_DB_PASSWORD:?Generate local passwords per .env.example}
+      AFTERREAD_DEV_MIGRATE_PASSWORD: ${AFTERREAD_DEV_MIGRATE_PASSWORD:?}
+      AFTERREAD_DEV_APP_PASSWORD: ${AFTERREAD_DEV_APP_PASSWORD:?}
     ports:
       - "127.0.0.1:${AFTERREAD_DEV_DB_PORT:-15432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "afterread_dev", "-d", "afterread_dev"]
       interval: 3s
       timeout: 2s
       retries: 10
 
-  api:
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME}-backend
     build:
       context: ../../backend
       dockerfile: ../deploy/afterread/Dockerfile
+    command: ["python", "-m", "afterread.adapters.postgres"]
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      AFTERREAD_DATABASE_URL: postgresql://afterread_dev:${AFTERREAD_DEV_DB_PASSWORD:?}@postgres:5432/afterread_dev
+      AFTERREAD_MIGRATION_URL: postgresql://afterread_migrate:${AFTERREAD_DEV_MIGRATE_PASSWORD:?}@postgres:5432/afterread_dev
+
+  worker:
+    <<: *runtime
+    command: ["python", "-m", "afterread.jobs.worker"]
+
+  api:
+    <<: *runtime
     ports:
       - "127.0.0.1:${AFTERREAD_DEV_API_PORT:-18000}:8000"
     healthcheck:

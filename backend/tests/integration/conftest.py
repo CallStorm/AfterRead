@@ -1,0 +1,40 @@
+import os
+import secrets
+import subprocess
+from pathlib import Path
+
+import pytest
+
+
+@pytest.fixture
+def postgres(monkeypatch):
+    """Run a fresh PostgreSQL 17 instance. Never reuse a caller's database."""
+    compose = Path(__file__).resolve().parents[3] / "deploy/afterread/compose.dev.yaml"
+    project = f"afterread-test-{secrets.token_hex(8)}"
+    env = dict(os.environ, AFTERREAD_DEV_DB_PORT="0")
+    for role in ("DB", "MIGRATE", "APP"):
+        env[f"AFTERREAD_DEV_{role}_PASSWORD"] = secrets.token_hex(32)
+
+    def docker(*args):
+        return subprocess.check_output(
+            ["docker", "compose", "-p", project, "-f", str(compose), *args],
+            text=True,
+            env=env,
+        ).strip()
+
+    try:
+        docker("up", "-d", "--wait", "--wait-timeout", "45", "postgres")
+        address = docker("port", "postgres", "5432")
+        assert address.startswith("127.0.0.1:")
+
+        def url(role):
+            password = env[f"AFTERREAD_DEV_{role.upper()}_PASSWORD"]
+            return f"postgresql://afterread_{role}:{password}@{address}/afterread_dev"
+
+        monkeypatch.setenv("AFTERREAD_DATABASE_URL", url("app"))
+        monkeypatch.setenv("AFTERREAD_MIGRATION_URL", url("migrate"))
+        monkeypatch.setenv("AFTERREAD_DISPATCH_MODE", "transaction")
+        monkeypatch.delenv("ALEMBIC_CONFIG", raising=False)
+        yield
+    finally:
+        docker("down", "--volumes")

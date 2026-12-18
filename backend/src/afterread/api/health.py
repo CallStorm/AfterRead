@@ -1,4 +1,7 @@
 import psycopg
+from alembic.util import CommandError
+
+from afterread.adapters.postgres import migration_heads
 
 
 def ready(db_ok: bool, migrations_ok: bool) -> bool:
@@ -13,13 +16,13 @@ def database_ready(url: str) -> bool:
         with psycopg.connect(
             url, connect_timeout=2, options="-c statement_timeout=1000"
         ) as conn:
-            version_table = conn.execute(
-                "SELECT to_regclass('public.alembic_version')"
-            ).fetchone()[0]
-            # No migrations yet. Only an absent or empty version table is current.
-            migrations_ok = version_table is None or not conn.execute(
-                "SELECT version_num FROM public.alembic_version LIMIT 1"
-            ).fetchone()
-            return ready(True, migrations_ok)
-    except psycopg.Error:
+            # Oban is installed separately. Check table access without reading jobs.
+            conn.execute(
+                "SELECT 1 FROM oban.oban_jobs, oban.oban_leaders, "
+                "oban.oban_producers LIMIT 0"
+            )
+            versions = conn.execute("SELECT version_num FROM public.alembic_version")
+            current = {row[0] for row in versions}
+            return ready(True, bool(current) and current == migration_heads())
+    except (psycopg.Error, CommandError):
         return False

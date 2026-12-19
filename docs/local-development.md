@@ -1,6 +1,6 @@
 # 掩卷 · 本地开发与 M0 验收
 
-本机开发版提供登录、设备管理、邀请与账号安全设置。首次登录前需要[创建管理员](accounts.md)。想体验完整阅读流程，请打开[离线原型](prototype/阅读秘书.html)，它只使用浏览器中的示例数据。
+本机开发版提供账号管理、[书架和阅读足迹](reading.md)。首次登录前需要[创建管理员](accounts.md)。想体验完整阅读流程，请打开[离线原型](prototype/阅读秘书.html)，它只使用浏览器中的示例数据。
 
 ## 本地启动
 
@@ -19,6 +19,8 @@ docker compose -f deploy/afterread/compose.dev.yaml up --build -d --wait --wait-
 ```
 
 打开 [本地书房](http://127.0.0.1:18080/)。如果修改了 `AFTERREAD_DEV_WEB_PORT`，请用设置后的端口。
+
+从 M2.1 起，Compose 在内部网络运行 SeaweedFS，自动生成存储密钥。宿主机不开放对象存储端口。保留数据库、`storage-data` 和 `storage-keys` 三个卷，避免执行带 `--volumes` 的停止命令。
 
 仅在本机开放端口。示例中的开发数据库与应用分别使用 `127.0.0.1:15432` 和 `127.0.0.1:18000`，可在 [.env.example](../deploy/afterread/.env.example) 中查看覆盖变量。后台迁移进程成功后会正常退出。检查或停止环境时可以执行下面的命令，停止后保留数据库卷。
 
@@ -45,7 +47,7 @@ uv run --locked --project backend pytest e2e -q
 
 运行中的应用只使用受限数据库角色。Alembic 负责业务版本，Oban 的表使用独立 schema。API 与后台工作进程使用同一个镜像，任务通过 [Oban 事务入队](https://oban.pro/docs/py/enqueueing_jobs.html)写入业务连接。Windows 下从 Python API 使用 Oban，Linux 镜像保留 `uvloop` 依赖。
 
-M1 交付 13 个业务操作。契约测试会比较已实现接口的方法、路径、成功状态与响应字段。新增业务任务时应同步更新对应清单和测试。
+M1 交付 13 个业务操作，M2.1 与 M2.2 新增 17 个。契约测试会比较已实现接口的方法、路径、成功状态与响应字段。新增业务任务时应同步更新对应清单和测试。
 
 ## M0 本地验收记录
 
@@ -75,4 +77,12 @@ Windows 本机后端 42 项测试通过。修正跨标签页通知后，10 项�
 
 使用合成账号对照浏览器存储和应用日志，未发现测试密码、邀请码或恢复码明文。分别从空库和已有 M0 卷升级到 `0103`，重复执行迁移仍为相同版本。未向正式服务器发布，未触发远程 CI。
 
+## M2 本机验收
+
+M2.1 `858ed8b`、`d85f85a` 引入迁移 `0201` 和 5 个图片操作。运行 `uv run --project backend --locked pytest backend/tests/test_assets.py e2e/test_upload.py -q`，6 项通过。覆盖断连重试、同键不覆盖、类型与摘要检查、来源失效、删除后旧链接和跨读者隔离。测试使用临时私有对象存储。
+
 [账号与私人书房](accounts.md) · [实施总览](implementation.md)
+
+M2.2 `9b9fe29`、`8f4743e`、`b456d49` 引入迁移 `0202` 和 12 个操作。运行 `uv run --project backend --locked pytest backend/tests/test_readings.py backend/tests/test_contract.py e2e/test_readings.py -q`，10 项通过。覆盖并发开始、跨读者隔离、补记日期、封面、归档、旧页面写入和重读隔离。本机开发卷升级到 `0202`，重复启动后就绪检查返回 200。
+
+当前可以手工录入或搜索本机已有书目。推荐数据表在 M5 引入，在此之前携带 `recommendation_id` 的添加请求返回 404。M2.3 接入笔记，M2.4 将缩略图处理转交给后台任务。

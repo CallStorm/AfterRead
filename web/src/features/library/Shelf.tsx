@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { messageFor } from '../../clients/http'
 import { imageUrl } from '../reading/Uploads'
 import { More, useFeed, useItem, useWrite } from '../reading/data'
 import { Progress } from '../reading/Progress'
 import { BookForm, Catalog, type Book, type Edition } from './BookForm'
 import './shelf.css'
+
+const Workspace = lazy(() => import('../reading/Workspace').then(module => ({ default: module.Workspace })))
 
 const filters = { all: '全部', reading: '在读', wanted: '想读', finished: '读完', paused: '暂停', archived: '已归档' }
 const states = { reading: '在读', paused: '暂停', finished: '已读完', stopped: '已结束' }
@@ -22,13 +24,15 @@ function Cover({ book }: { book: Book }) {
       <span>{book.title}</span></span>
 }
 
-function Read({ token, run, archived, current, changes }: {
+function Read({ token, run, archived, current, changes, onDraft, canLeave }: {
+  onDraft: (value: boolean) => void; canLeave: () => boolean
   changes: ReturnType<typeof useWrite>
   token: string; run: Run; archived: boolean; current?: string
 }) {
   const { write, busy } = changes
   const active = !archived && run.state === 'reading'
   function change(state: Run['state']) {
+    if (!canLeave()) return
     return write('/readings/' + run.reading_id + '/state', { expected_revision: run.revision, state })
   }
   return <>
@@ -50,6 +54,9 @@ function Read({ token, run, archived, current, changes }: {
       </div>
     </div>
     <div className="reading-desk">
+      <Suspense fallback={<small>正在打开笔记…</small>}>
+        <Workspace token={token} readingId={run.reading_id} archived={archived} active={active} onDraft={onDraft} />
+      </Suspense>
       <Progress token={token} readingId={run.reading_id} active={active} />
     </div>
   </>
@@ -64,6 +71,8 @@ function BookView({ token, id, edition, edit, back }: {
   const changes = useWrite(token)
   const { busy, error, write } = changes
   const [selected, setSelected] = useState('')
+  const [draft, setDraft] = useState(false)
+  const canLeave = () => !draft || window.confirm('还有未保存的笔记或图片，确定放弃并继续？')
   const [starting, setStarting] = useState<{ pauseId?: string }>()
   const [goal, setGoal] = useState('')
   const [choice, setChoice] = useState(edition)
@@ -75,6 +84,7 @@ function BookView({ token, id, edition, edit, back }: {
   const current = run.data?.book_id === id ? run.data : undefined
 
   async function start() {
+    if (!canLeave()) return
     const result = await write<Run>(path + '/readings', {
       pause_reading_id: starting?.pauseId, goal: goal.trim() || book?.goal || undefined,
       edition_id: choice?.edition_id, edition_label: label.trim() || undefined,
@@ -89,6 +99,7 @@ function BookView({ token, id, edition, edit, back }: {
   }
 
   async function archive(book: Book) {
+    if (!canLeave()) return
     await write(path, {
       expected_revision: book.revision, title: book.title, authors: book.authors ?? [],
       catalog_book_id: book.catalog_book_id ?? undefined, cover_asset_id: book.cover_asset_id ?? undefined,
@@ -103,9 +114,9 @@ function BookView({ token, id, edition, edit, back }: {
 
   return <div className="stack">
     <div className="line between">
-      <button className="quiet" onClick={back}>返回书架</button>
+      <button className="quiet" onClick={() => canLeave() && back()}>返回书架</button>
       {book && <div className="line">
-        <button className="quiet" disabled={busy} onClick={() => edit(book)}>编辑书籍</button>
+        <button className="quiet" disabled={busy} onClick={() => canLeave() && edit(book)}>编辑书籍</button>
         <button className="quiet" disabled={busy} onClick={() => archive(book)}>{book.archived ? '取消归档' : '归档'}</button>
         <button className="quiet danger" disabled={busy} onClick={remove}>移除书籍</button>
       </div>}
@@ -144,7 +155,7 @@ function BookView({ token, id, edition, edit, back }: {
       {error && <small role="alert">{error}</small>}
       <div className="line">
         {runs.items.length > 1 && <label>切换遍次
-          <select value={target} onChange={e => setSelected(e.target.value)}>
+          <select value={target} onChange={e => canLeave() && setSelected(e.target.value)}>
             {runs.items.map(item => <option key={item.reading_id} value={item.reading_id}>
               第 {item.run_no} 遍 · {states[item.state]}
             </option>)}
@@ -152,7 +163,7 @@ function BookView({ token, id, edition, edit, back }: {
         <More feed={runs} />
       </div>
       {run.error && <small role="alert">{messageFor(run.error)}</small>}
-      {current && <Read key={current.reading_id} token={token} changes={changes}
+      {current && <Read key={current.reading_id} token={token} changes={changes} onDraft={setDraft} canLeave={canLeave}
         run={current} archived={book.archived} current={active} />}
     </>}
   </div>

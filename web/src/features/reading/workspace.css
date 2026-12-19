@@ -1,0 +1,30 @@
+.journal { scroll-margin-top: 22px; }
+.journal .composer select { width: auto; margin: 0; padding-block: 6px; min-height: 36px; }
+.journal .capture-fields input:not([type=checkbox]) { flex: 1; min-width: 145px; margin: 0; }
+.journal input[type=checkbox] { accent-color: #155444; }
+.journal label { cursor: pointer; }
+.notepad { border: 1px solid #d6ded3; border-radius: 10px; background: #fdfdfa; }
+.notepad:focus-within { border-color: #2c695a; box-shadow: 0 0 0 2px #d8e8dd; }
+.notepad details { border-top: 1px solid #e8ebe1; padding: 8px 14px; }
+.notepad summary { font-size: 13px; }
+.prose { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.85; }
+.notepad .prose { padding: 16px; min-height: 138px; outline: none; }
+.notepad .prose > p:only-child:has(> br:only-child)::before {
+  content: "写下此刻的想法，或粘贴、拖入书页截图…"; float: left; height: 0;
+  pointer-events: none; color: #727e74; font-size: 15px; letter-spacing: 0;
+}
+.prose p { margin: 0; letter-spacing: .02em; color: #253a32; font: 16px/1.85 var(--serif); }
+.prose :is(h1,h2,h3,[role=heading]) { font: bold 20px/1.55 var(--serif); margin: .3em 0; }
+.prose blockquote { margin: 9px 0; padding-left: 16px; border-left: 3px solid #adbb9b; }
+.prose ul, .prose ol { margin: 0; padding-left: 1.6em; }
+.note > .prose, .note > small, .photos, .history { margin-top: 12px; }
+.photos img { display: block; max-width: 100%; width: 115px; height: 125px; object-fit: cover; border-radius: 6px; }
+.note-actions, .source, .history section { border-top: 1px solid #eaede5; padding-top: 12px; margin-top: 16px; }
+.note .note-actions { gap: 3px; }
+.note .note-actions button { font-size: 14px; }
+.history section { background: #f7f8f2; border-radius: 8px; padding: 14px; }
+.history summary, .source .line { margin-top: 8px; }
+@media(max-width: 850px) {
+  .journal { grid-row: 1; }
+  .reading-desk .progress { grid-row: 2; }
+}

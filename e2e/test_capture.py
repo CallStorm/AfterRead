@@ -42,7 +42,15 @@ def test_capture_retry(accounts, page):
     button(page, "保存笔记").click()
     expect(button(page, "保存修订")).to_be_visible()
     expect(button(page, "保存修订")).to_be_disabled()
-    button(page, "重试上传").click()
+    # The preview worker can still be processing the first image. Wait for the
+    # second PUT within the app's upload timeout before checking the DOM.
+    with page.expect_response(
+        lambda response: response.request.method == "PUT" and response.url == puts[1],
+        timeout=60000,
+    ) as retried:
+        button(page, "重试上传").click()
+    assert retried.value.status == 200
+    assert retried.value.json()["state"] == "ready"
     expect(page.locator(".attachment img")).to_have_count(2)
     button(page, "保存修订").click()
     note = page.locator("article.note")

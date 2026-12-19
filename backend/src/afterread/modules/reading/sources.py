@@ -1,3 +1,4 @@
+from afterread.modules.knowledge.confirm import invalidate_drafts, lock_reader
 from afterread.jobs.dispatch import schedule
 
 
@@ -5,6 +6,7 @@ def revoke_notes(conn, reader_id, *, book_id=None, note_id=None):
     """Detach deleted roots from retrieval and invalidate downstream material."""
     if (book_id is None) == (note_id is None):
         raise ValueError("expected one removal scope")
+    lock_reader(conn, reader_id)
     scope = "n.id=%s" if note_id else "r.library_book_id=%s"
     attachments = conn.execute(
         f"""
@@ -21,6 +23,10 @@ def revoke_notes(conn, reader_id, *, book_id=None, note_id=None):
             SELECT * FROM roots UNION
             SELECT l.reader_id,l.derived_id FROM affected a JOIN source_links l
                 ON (l.reader_id,l.basis_id)=(a.reader_id,a.id)
+            WHERE NOT EXISTS (
+                SELECT FROM sources child
+                WHERE (child.reader_id,child.id)=(l.reader_id,l.derived_id)
+                AND child.card_version_id IS NOT NULL AND l.relation IN ('basis','related'))
         )
         , revoked AS (UPDATE sources s SET invalidated_at=now(),auth_epoch=auth_epoch+1,
             searchable=false,cross_book=false,
@@ -43,6 +49,7 @@ def revoke_notes(conn, reader_id, *, book_id=None, note_id=None):
         if not has_references(conn, reader_id, asset_id, source_id):
             revoke_asset(conn, reader_id, asset_id)
             schedule(conn, reader_id, source_id, "cleanup")
+    invalidate_drafts(conn, reader_id)
 
 
 def has_references(conn, reader_id, asset_id, source_id) -> bool:
@@ -83,3 +90,4 @@ def revoke_asset(conn, reader_id, asset_id):
         """,
         (reader_id, reader_id, asset_id),
     )
+    invalidate_drafts(conn, reader_id)

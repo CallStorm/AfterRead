@@ -14,7 +14,7 @@ router = APIRouter()
 
 class Source(BaseModel):
     source_id: UUID
-    kind: Literal["note_version", "asset"]
+    kind: Literal["note_version", "asset", "card_version"]
     entity_id: UUID
     reading_id: UUID | None = None
     text: str | None = None
@@ -32,9 +32,10 @@ class Visibility(Input):
 
 
 SOURCE = """
-    SELECT s.id AS source_id, CASE WHEN s.asset_id IS NULL THEN 'note_version' ELSE 'asset' END AS kind,
-        coalesce(s.note_version_id,s.asset_id) AS entity_id,n.run_id AS reading_id,
-        v.plain_text AS text,v.location,s.searchable,s.cross_book,s.auth_epoch::text AS revision,
+    SELECT s.id AS source_id, CASE WHEN s.card_version_id IS NOT NULL THEN 'card_version'
+        WHEN s.asset_id IS NULL THEN 'note_version' ELSE 'asset' END AS kind,
+        coalesce(s.note_version_id,s.asset_id,s.card_version_id) AS entity_id,coalesce(n.run_id,k.run_id) AS reading_id,
+        coalesce(v.plain_text,k.plain_text) AS text,v.location,s.searchable,s.cross_book,s.auth_epoch::text AS revision,
         ARRAY(SELECT l.basis_id FROM source_links l JOIN sources b
             ON (b.reader_id,b.id)=(l.reader_id,l.basis_id)
             WHERE (l.reader_id,l.derived_id)=(s.reader_id,s.id)
@@ -43,9 +44,12 @@ SOURCE = """
     FROM sources s
     LEFT JOIN note_versions v ON (v.reader_id,v.id)=(s.reader_id,s.note_version_id)
     LEFT JOIN notes n ON (n.reader_id,n.id)=(v.reader_id,v.note_id)
+    LEFT JOIN card_versions k ON (k.reader_id,k.id)=(s.reader_id,s.card_version_id)
+    LEFT JOIN cards c ON (c.reader_id,c.id)=(k.reader_id,k.card_id)
     LEFT JOIN assets a ON (a.reader_id,a.id)=(s.reader_id,s.asset_id)
     WHERE s.reader_id=%s AND s.id=%s AND s.invalidated_at IS NULL AND s.deleted_at IS NULL
-        AND (a.state='ready' OR (n.id IS NOT NULL AND n.deleted_at IS NULL AND v.purged_at IS NULL))
+        AND (a.state='ready' OR (c.id IS NOT NULL AND c.deleted_at IS NULL AND k.purged_at IS NULL)
+             OR (n.id IS NOT NULL AND n.deleted_at IS NULL AND v.purged_at IS NULL))
 """
 
 

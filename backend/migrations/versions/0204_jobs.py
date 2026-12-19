@@ -2,6 +2,8 @@
 
 from alembic import op
 
+from afterread.jobs.expiry import INSTALL_EXPIRY
+
 revision = "0204"
 down_revision = "0203"
 
@@ -133,6 +135,9 @@ def upgrade():
             FROM pending
         """)
 
+    op.execute(INSTALL_EXPIRY)
+
 
 def downgrade():
+    op.execute("DROP FUNCTION expire_uploads")
     op.execute("DROP FUNCTION image_batch; DROP TABLE jobs")

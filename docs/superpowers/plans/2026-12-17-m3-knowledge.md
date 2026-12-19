@@ -109,7 +109,7 @@ git commit --only -m "feat: M3.1 待审草稿、确认与知识版本" -- backen
 | `compareAnswer` | `GET /attempts/{attempt_id}/comparison` | 200 | 作答后主动对照出题时的版本 |
 | `listAnswers` | `GET /cards/{card_id}/answers` | 200 | 查询该卡已完成的历史作答 |
 
-- [ ] **先写失败用例**　放入 `backend/tests/test_schedule.py`。
+- [x] **先写失败用例**　放入 `backend/tests/test_schedule.py`。
 
 ```python
 from afterread.modules.reviews.schedule import can_advance
@@ -122,8 +122,8 @@ def test_can_advance():
     assert not can_advance(True, "v2", "v2", "d1", "d2")
 ```
 
-- [ ] 运行 `uv run --project backend pytest backend/tests/test_schedule.py -q`。首次应因缺少 `can_advance` 或断言不满足而失败。若是依赖或数据源错误，先修复环境再重跑。
-- [ ] **实现最小规则**　放入 `backend/src/afterread/modules/reviews/schedule.py`。
+- [x] 运行 `uv run --project backend pytest backend/tests/test_schedule.py -q`。首次应因缺少 `can_advance` 或断言不满足而失败。若是依赖或数据源错误，先修复环境再重跑。
+- [x] **实现最小规则**　放入 `backend/src/afterread/modules/reviews/schedule.py`。
 
 ```python
 def can_advance(active: bool, issued: str, latest: str,
@@ -131,11 +131,11 @@ def can_advance(active: bool, issued: str, latest: str,
     return active and issued == latest and scheduled is not None and scheduled == due
 ```
 
-- [ ] 在 `backend/migrations/versions/0302_reviews.py` 中按依赖顺序建表和索引。为私人表同步加入读者约束和行级策略。本次扩展的列与复合外键同事务生效。同时重建仅允许一个来源非空的检查和唯一索引。从空库和上一迁移各验证一次。
-- [ ] 增加 attempt_id 来源。每卡至多一份计划。出题时保存题面、版本与到期时间。只返回 SafeQuestion 白名单字段，题面包含答案时改用中性问题。作答前禁止对照、历史提示和旧缓存回流。主动提示记录 hint_used。
-- [ ] 只接收本人答案。锁卡后按版本和到期时间条件推进，首答 7 天、下次 30 天。按实际效果返回 schedule_effect，旧版、自主温习和已推进的日程仍可留答。已归档或暂停不提醒，今日按到期状态查询。
-- [ ] **验证实际行为**　冻结时间到期后开两个窗口答题，保留两次尝试但只推进一次。先出题再修订，旧答案仍指向原版且不延后提醒。检查浏览器响应正文无原卡标题、答案或出处。
-- [ ] 复跑 `uv run --project backend pytest backend/tests/test_schedule.py -q`，预期全部通过。仅暂存本任务涉及的文件，核对差异后提交。
+- [x] 在 `backend/migrations/versions/0302_reviews.py` 中按依赖顺序建表和索引。为私人表同步加入读者约束和行级策略。本次扩展的列与复合外键同事务生效。同时重建仅允许一个来源非空的检查和唯一索引。从空库和上一迁移各验证一次。
+- [x] 增加 attempt_id 来源。每卡至多一份计划。出题时保存题面、版本与到期时间。只返回 SafeQuestion 白名单字段，题面包含答案时改用中性问题。作答前禁止对照、历史提示和旧缓存回流。主动提示记录 hint_used。
+- [x] 只接收本人答案。锁卡后按版本和到期时间条件推进，首答 7 天、下次 30 天。按实际效果返回 schedule_effect，旧版、自主温习和已推进的日程仍可留答。已归档或暂停不提醒，今日按到期状态查询。
+- [x] **验证实际行为**　冻结时间到期后开两个窗口答题，保留两次尝试但只推进一次。先出题再修订，旧答案仍指向原版且不延后提醒。检查浏览器响应正文无原卡标题、答案或出处。
+- [x] 复跑 `uv run --project backend pytest backend/tests/test_schedule.py -q`，预期全部通过。仅暂存本任务涉及的文件，核对差异后提交。
 
 ```shell
 git add -- backend/src/afterread/modules/reviews/schedule.py backend/migrations/versions/0302_reviews.py backend/src/afterread/api/reviews.py backend/src/afterread/modules/reading/visibility.py web/src/features/knowledge/Review.tsx web/src/features/home/Today.tsx backend/tests/integration/test_answer_race.py backend/tests/test_schedule.py

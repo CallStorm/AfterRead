@@ -47,7 +47,7 @@ uv run --locked --project backend pytest e2e -q
 
 运行中的应用只使用受限数据库角色。Alembic 负责业务版本，Oban 的表使用独立 schema。API 与后台工作进程使用同一个镜像，任务通过 [Oban 事务入队](https://oban.pro/docs/py/enqueueing_jobs.html)写入业务连接。Windows 下从 Python API 使用 Oban，Linux 镜像保留 `uvloop` 依赖。
 
-M1 交付 13 个业务操作，M2 新增 29 个。契约测试会比较已实现接口的方法、路径、成功状态与响应字段。新增业务任务时应同步更新对应清单和测试。
+M1 交付 13 个业务操作，M2 新增 29 个，M3.1 与 M3.2 新增 20 个。契约测试会比较已实现接口的方法、路径、成功状态与响应字段。新增业务任务时应同步更新对应清单和测试。
 
 ## M0 本地验收记录
 
@@ -98,3 +98,7 @@ M2 全量回归以 `256d3ee` 为基线，本地分组运行 40 + 19 + 16 项全�
 ## M3 知识与温习
 
 M3.1 `4711137`、`a5b13ff`、`6339dbb` 引入迁移 `0301` 和 12 个操作。隔离 PostgreSQL 验证空库和从 `0204` 升级、双会话确认、跨读者保护、归档恢复和来源撤销。浏览器测试 `e2e/test_cards.py` 四项通过，覆盖本人确认、两窗口冲突另建、拒绝草稿和原书删除后保留独立观点。可选的 `archived=true` 查询仅列归档卡片。
+
+M3.2 `ba3f7e3`、`3933448`、`6464e6c`、`8d2f6cf` 引入迁移 `0302` 和 8 个操作。运行 `uv run --project backend --locked pytest backend/tests/integration/test_answer_race.py backend/tests/test_schedule.py backend/tests/test_contract.py e2e/test_review.py -q`，11 项通过。覆盖并行作答只推进一次、旧版留答、提示与退出、未完成题目恢复和跨窗口保护。本机开发库升级至 `0302`，就绪检查返回 200。
+
+题面按规范化文字重叠检查，遇到疑似泄题内容时使用通用提问。这无法排除所有语义改写。建议温习问题只写情境，不写自己的答案。今日的实践回访将在 M3.3 接入。

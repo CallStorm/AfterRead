@@ -14,6 +14,7 @@ from afterread.adapters.s3 import (
 )
 from afterread.api.session import ReaderContext, RequestKey, SessionError, connect, cookie
 from afterread.modules.accounts.session import digest
+from afterread.modules.reading.sources import has_references, revoke_asset
 from afterread.modules.files.assets import FORMATS, max_bytes, thumbnail, upload_action
 
 router = APIRouter()
@@ -170,13 +171,6 @@ def read_asset(asset_id: UUID, context: ReaderContext,
                     headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
-def has_references(conn, reader_id, asset: Asset) -> bool:
-    return conn.execute("""
-        SELECT EXISTS (SELECT FROM source_links WHERE reader_id = %s AND basis_id = %s)
-            OR EXISTS (SELECT FROM library_books WHERE reader_id = %s AND cover_id = %s AND deleted_at IS NULL)
-    """, (reader_id, asset.source_id, reader_id, asset.asset_id)).fetchone()[0]
-
-
 @router.delete("/assets/{asset_id}", operation_id="deleteAsset", status_code=204)
 def delete_asset(asset_id: UUID, request: Request, key: RequestKey):
     # Commit revocation before attempting external cleanup. The same request can
@@ -188,17 +182,9 @@ def delete_asset(asset_id: UUID, request: Request, key: RequestKey):
         claim(conn, "deleteAsset", key, f"/assets/{asset_id}")
         asset, obj = find_asset(conn, reader_id, asset_id, lock=True, allow_deleted=True)
         if asset.state != "deleted":
-            if has_references(conn, reader_id, asset):
+            if has_references(conn, reader_id, asset_id, asset.source_id):
                 raise SessionError(409, "ASSET_IN_USE")
-            conn.execute("""
-                UPDATE assets SET state = 'deleted', deleted_at = now()
-                WHERE reader_id = %s AND (id = %s OR parent_id = %s)
-            """, (reader_id, asset_id, asset_id))
-            conn.execute("""
-                UPDATE sources SET deleted_at = now(), invalidated_at = now(),
-                                   auth_epoch = auth_epoch + 1
-                WHERE reader_id = %s AND asset_id = %s
-            """, (reader_id, asset_id))
+            revoke_asset(conn, reader_id, asset_id)
         finish_request(conn, "deleteAsset", key, asset_id)
     try:
         with storage() as client:

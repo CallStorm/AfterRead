@@ -124,11 +124,23 @@ def test_capture(library, monkeypatch):
     ] == [x]
     assert len(a.get(versions).json()["items"]) == 2
     assert gateway_calls == []
-    image = post(asset_ids=[x]).json()
+    embedded = {"type": "doc", "content": [{"type": "image", "attrs": {"asset_id": x}}]}
+    image = post(asset_ids=[x], doc=embedded).json()
+    assert image["doc"] == embedded
+    assets = "/api/v1/assets/"
     assert a.delete(path, headers=keyed(a)).status_code == 204
     for target in (path, versions, src, sources + second["source_id"]):
         assert a.get(target).status_code == 404
+    assert a.get(assets + y).status_code == 404
+    assert a.get(assets + y + "/content").status_code == 404
+    assert a.get(assets + x).status_code == 200
+    assert a.delete(assets + x, headers=keyed(a)).status_code == 409
     assert a.delete(book, headers=keyed(a)).status_code == 204
+    assert a.get(assets + x).status_code == 404
+    assert a.get(sources + origin["basis_ids"][0]).status_code == 404
+    assert db.execute(
+        "SELECT count(*) FROM assets WHERE state='deleted' AND deleted_at IS NOT NULL"
+    ).fetchone() == (2,)
     assert a.get(sources + image["source_id"]).status_code == 404
     assert not db.execute(
         "SELECT id FROM sources WHERE note_version_id IS NOT NULL AND invalidated_at IS NULL"
@@ -154,3 +166,13 @@ def test_structured_text():
         ],
     }
     assert document_text(tree, set()) == "甲\n乙\n甲\n乙\n甲\n乙"
+
+
+def test_embedded_order():
+    doc = {
+        "type": "doc",
+        "content": [{"type": "image", "attrs": {"asset_id": a}} for a in ("A", "B")],
+    }
+    with pytest.raises(ValueError):
+        document_text(doc, ["B", "A"])
+    assert document_text(doc, ["A", "B"]) == ""

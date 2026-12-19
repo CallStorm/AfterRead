@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Request
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, Field, StrictBool, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
 from afterread.adapters.postgres import finish_request
 from afterread.api.assets import claim, find_asset
@@ -17,8 +17,18 @@ router = APIRouter()
 Kind = Literal["initial", "thought", "excerpt", "question", "image"]
 
 
+class DocumentBlock(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    type: str = Field(min_length=1)
+
+
+class Document(Input):
+    type: Literal["doc"]
+    content: list[DocumentBlock] = Field(min_length=1)
+
+
 class Content(Input):
-    doc: dict | None = None
+    doc: Document | None = None
     asset_ids: list[UUID] | None = Field(default=None, min_length=1)
     location: Text | None = None
 
@@ -49,7 +59,7 @@ class Note(BaseModel):
     think_later: bool
     session_id: UUID | None = None
     asset_ids: list[UUID] | None = None
-    doc: dict | None = None
+    doc: Document | None = None
     location: str | None = None
     note_id: UUID
     reading_id: UUID
@@ -151,9 +161,10 @@ def save(context, key, target, body):
     if prior:
         return one(conn, NOTE + " AND v.id=%s", (owner, prior))
 
+    doc = body.doc.model_dump() if body.doc else None
     requested = [str(a) for a in body.asset_ids or []]
     try:
-        text = document_text(body.doc, set(requested)) if body.doc is not None else ""
+        text = document_text(doc, requested) if doc is not None else ""
         ids = note_assets(text, requested)
     except ValueError as exc:
         raise SessionError(422, str(exc)) from None
@@ -209,7 +220,7 @@ def save(context, key, target, body):
             owner,
             note_id,
             number,
-            Jsonb(body.doc) if body.doc else None,
+            Jsonb(doc) if doc else None,
             text or None,
             Jsonb(body.location) if body.location else None,
         ),

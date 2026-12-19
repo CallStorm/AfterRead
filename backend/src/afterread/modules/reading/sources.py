@@ -3,7 +3,7 @@ def revoke_notes(conn, reader_id, *, book_id=None, note_id=None):
     if (book_id is None) == (note_id is None):
         raise ValueError("expected one removal scope")
     scope = "n.id=%s" if note_id else "r.library_book_id=%s"
-    conn.execute(
+    attachments = conn.execute(
         f"""
         WITH RECURSIVE removed AS (
             UPDATE notes n SET deleted_at=now() FROM reading_runs r
@@ -19,10 +19,55 @@ def revoke_notes(conn, reader_id, *, book_id=None, note_id=None):
             SELECT l.reader_id,l.derived_id FROM affected a JOIN source_links l
                 ON (l.reader_id,l.basis_id)=(a.reader_id,a.id)
         )
-        UPDATE sources s SET invalidated_at=now(),auth_epoch=auth_epoch+1,
+        , revoked AS (UPDATE sources s SET invalidated_at=now(),auth_epoch=auth_epoch+1,
             searchable=false,cross_book=false,
             deleted_at=CASE WHEN s.id IN (SELECT id FROM roots) THEN now() ELSE deleted_at END
         FROM affected a WHERE (s.reader_id,s.id)=(a.reader_id,a.id)
+        RETURNING s.reader_id,s.id)
+        SELECT a.id,b.id FROM assets a JOIN sources b
+            ON (b.reader_id,b.asset_id)=(a.reader_id,a.id)
+        WHERE a.state='ready' AND EXISTS (
+            SELECT FROM source_links l JOIN revoked r
+                ON (l.reader_id,l.derived_id)=(r.reader_id,r.id)
+            WHERE (l.reader_id,l.basis_id)=(b.reader_id,b.id) AND l.relation='attachment'
+        )
+        ORDER BY a.id FOR UPDATE OF a
     """,
         (reader_id, note_id or book_id),
+    ).fetchall()
+    # Recheck after acquiring the original's lock, with a fresh READ COMMITTED snapshot.
+    for asset_id, source_id in attachments:
+        if not has_references(conn, reader_id, asset_id, source_id):
+            revoke_asset(conn, reader_id, asset_id)
+
+
+def has_references(conn, reader_id, asset_id, source_id) -> bool:
+    return conn.execute(
+        """
+        SELECT EXISTS (
+            SELECT FROM source_links l JOIN sources d
+                ON (d.reader_id,d.id)=(l.reader_id,l.derived_id)
+            WHERE l.reader_id=%s AND l.basis_id=%s
+                AND d.deleted_at IS NULL AND d.invalidated_at IS NULL)
+        OR EXISTS (SELECT FROM library_books WHERE reader_id=%s AND cover_id=%s AND deleted_at IS NULL)
+    """,
+        (reader_id, source_id, reader_id, asset_id),
+    ).fetchone()[0]
+
+
+def revoke_asset(conn, reader_id, asset_id):
+    conn.execute(
+        """
+        UPDATE assets SET state='deleted',deleted_at=now()
+        WHERE reader_id=%s AND (id=%s OR parent_id=%s)
+    """,
+        (reader_id, asset_id, asset_id),
+    )
+    conn.execute(
+        """
+        UPDATE sources SET deleted_at=now(),invalidated_at=now(),auth_epoch=auth_epoch+1,
+            searchable=false,cross_book=false
+        WHERE reader_id=%s AND asset_id=%s
+    """,
+        (reader_id, asset_id),
     )

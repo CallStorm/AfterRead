@@ -8,7 +8,7 @@ def document_text(doc, assets):
     """Validate the editor tree, preserving inline text and block boundaries."""
     blocks = {"paragraph", "heading", "blockquote", "bulletList", "orderedList", "image"}
     inline = {"text", "hardBreak"}
-    images = set()
+    images = {}
 
     def require(ok):
         if not ok:
@@ -37,7 +37,7 @@ def document_text(doc, assets):
             require(isinstance(attrs, dict) and attrs.keys() == {"asset_id"})
             asset = attrs["asset_id"]
             require(isinstance(asset, str) and asset in assets and asset not in images)
-            images.add(asset)
+            images[asset] = None
             return ""
         fields = {"type", "content"}
         if kind in ("heading", "orderedList"):
@@ -71,4 +71,6 @@ def document_text(doc, assets):
             visit(child, child_types, depth + 1) for child in children
         )
 
-    return visit(doc, {"doc"}, 0).strip()
+    text = visit(doc, {"doc"}, 0).strip()
+    require(not images or list(images) == assets)
+    return text

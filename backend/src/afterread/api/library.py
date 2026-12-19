@@ -15,6 +15,7 @@ from pydantic import (
 from afterread.adapters.postgres import finish_request
 from afterread.api.assets import claim, find_asset
 from afterread.api.session import ReaderContext, RequestKey, SessionError, cookie
+from afterread.modules.reading.sources import revoke_notes
 from afterread.modules.library.catalog import EDITION_SEARCH, isbn_query
 from afterread.modules.library.readings import allow_next_reading
 
@@ -289,6 +290,7 @@ def remove_book(book_id: UUID, context: ReaderContext, key: RequestKey):
     lock_book(context, book_id)
     args = reader.account_id, book_id
     conn.execute("UPDATE reading_runs SET deleted_at=now() WHERE reader_id=%s AND library_book_id=%s", args)
+    revoke_notes(conn, reader.account_id, book_id=book_id)
     conn.execute("UPDATE library_books SET deleted_at=now(),cover_id=NULL WHERE reader_id=%s AND id=%s", args)
     finish_request(conn, "removeBook", key, book_id)
 

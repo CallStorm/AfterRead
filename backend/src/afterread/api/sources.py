@@ -1,0 +1,78 @@
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter
+from pydantic import BaseModel, StrictBool
+
+from afterread.adapters.postgres import finish_request
+from afterread.api.assets import claim
+from afterread.api.library import Input, Text, one
+from afterread.api.session import ReaderContext, RequestKey, SessionError
+
+router = APIRouter()
+
+
+class Source(BaseModel):
+    source_id: UUID
+    kind: Literal["note_version", "asset"]
+    entity_id: UUID
+    reading_id: UUID | None = None
+    text: str | None = None
+    location: str | None = None
+    searchable: bool
+    cross_book: bool
+    basis_ids: list[UUID]
+    revision: str
+
+
+class Visibility(Input):
+    expected_revision: Text
+    searchable: StrictBool
+    cross_book: StrictBool
+
+
+SOURCE = """
+    SELECT s.id AS source_id, CASE WHEN s.asset_id IS NULL THEN 'note_version' ELSE 'asset' END AS kind,
+        coalesce(s.note_version_id,s.asset_id) AS entity_id,n.run_id AS reading_id,
+        v.plain_text AS text,v.location,s.searchable,s.cross_book,s.auth_epoch::text AS revision,
+        ARRAY(SELECT l.basis_id FROM source_links l JOIN sources b
+            ON (b.reader_id,b.id)=(l.reader_id,l.basis_id)
+            WHERE (l.reader_id,l.derived_id)=(s.reader_id,s.id)
+                AND b.invalidated_at IS NULL AND b.deleted_at IS NULL
+            GROUP BY l.basis_id ORDER BY min(l.position),l.basis_id) AS basis_ids
+    FROM sources s
+    LEFT JOIN note_versions v ON (v.reader_id,v.id)=(s.reader_id,s.note_version_id)
+    LEFT JOIN notes n ON (n.reader_id,n.id)=(v.reader_id,v.note_id)
+    LEFT JOIN assets a ON (a.reader_id,a.id)=(s.reader_id,s.asset_id)
+    WHERE s.reader_id=%s AND s.id=%s AND s.invalidated_at IS NULL AND s.deleted_at IS NULL
+        AND (a.state='ready' OR (n.id IS NOT NULL AND n.deleted_at IS NULL AND v.purged_at IS NULL))
+"""
+
+
+@router.get("/sources/{source_id}", operation_id="getSource", response_model_exclude_none=True)
+def get_source(source_id: UUID, context: ReaderContext) -> Source:
+    conn, reader = context
+    return one(conn, SOURCE, (reader.account_id, source_id))
+
+
+@router.put(
+    "/sources/{source_id}/visibility",
+    operation_id="setSourceVisibility",
+    response_model_exclude_none=True,
+)
+def visibility(
+    source_id: UUID, body: Visibility, context: ReaderContext, key: RequestKey
+) -> Source:
+    conn, reader = context
+    if not claim(conn, "setSourceVisibility", key, f"{source_id}:{body.model_dump_json()}"):
+        args = reader.account_id, source_id
+        row = one(conn, SOURCE + " FOR UPDATE OF s", args)
+        if row["revision"] != body.expected_revision:
+            raise SessionError(409, "REVISION_CONFLICT")
+        conn.execute(
+            """UPDATE sources SET searchable=%s,cross_book=%s,auth_epoch=auth_epoch+1
+            WHERE reader_id=%s AND id=%s""",
+            (body.searchable, body.cross_book, *args),
+        )
+        finish_request(conn, "setSourceVisibility", key, source_id)
+    return get_source(source_id, context)

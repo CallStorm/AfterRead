@@ -11,7 +11,7 @@ from afterread.api.library import Input, Limit, Page, one, page
 from afterread.api.notes import Document
 from afterread.api.session import ReaderContext, RequestKey, SessionError
 from afterread.modules.knowledge.confirm import invalidate_drafts, lock_reader
-from afterread.modules.reading.visibility import require_history
+from afterread.modules.reading.visibility import PROTECTED, require_history
 
 router = APIRouter()
 
@@ -95,6 +95,8 @@ def cards(
         limit,
         VERSION
         + CURRENT
+        + " AND NOT "
+        + PROTECTED
         + """
         AND (c.archived_at IS NOT NULL)=%s
         AND (%s::uuid IS NULL OR EXISTS (SELECT FROM card_versions past
@@ -111,6 +113,12 @@ def cards(
 
 @router.get("/cards/{card_id}", operation_id="getCard", response_model_exclude_none=True)
 def get_card(card_id: UUID, context: ReaderContext) -> Card:
+    conn, reader = context
+    require_history(conn, reader.account_id, card_id)
+    return load_card(card_id, context)
+
+
+def load_card(card_id, context):
     conn, reader = context
     return as_card(one(conn, VERSION + CURRENT + " AND c.id=%s", (reader.account_id, card_id)))
 
@@ -129,7 +137,6 @@ def versions(
 ) -> Page[CardVersion]:
     conn, reader = context
     get_card(card_id, context)
-    require_history(conn, reader.account_id, card_id)
     return page(
         conn,
         request,
@@ -197,7 +204,7 @@ def archive(card_id: UUID, body: Archive, context: ReaderContext, key: RequestKe
                 (reader.account_id, card_id),
             )
         finish_request(conn, "archiveCard", key, card_id)
-    return get_card(card_id, context)
+    return load_card(card_id, context)
 
 
 @router.delete("/cards/{card_id}", operation_id="deleteCard", status_code=204)

@@ -46,6 +46,9 @@ def test_answer_race(library):
     assert schedule().status_code == 409
     assert len(a.get(TODAY).json()["reviews"]) == 1
     x, y = start(), start()
+    assert a.get(card).status_code == 409
+    assert a.get(C).json()["items"] == []
+    assert a.get(TODAY).json()["open_attempt_ids"] == [path.split("/")[-1] for path in (y, x)]
     assert a.get(x + "/comparison").json()["code"] == "ANSWER_REQUIRED"
     assert a.get(history).status_code == 409
     assert answer(a, x, "  ").status_code == 422
@@ -74,6 +77,8 @@ def test_answer_race(library):
         assert a.get(TODAY).json()["reviews"] == []
         return plan["revision"]
 
+    assert a.get(TODAY).json()["open_attempt_ids"] == []
+    assert len(a.get(C).json()["items"]) == 1
     revision = check_interval(7, 1)
     assert len(a.get(history).json()["items"]) == 2
     source = S + results[0]["source_id"]
@@ -93,6 +98,8 @@ def test_answer_race(library):
     assert a.post(z + "/hint?leave=true", headers=keyed(a)).is_success
     assert a.get(z).status_code == answer(a, z).status_code == 409
     assert a.get(history).is_success
+    assert a.get(card).is_success and len(a.get(C).json()["items"]) == 1
+    assert a.get(TODAY).json()["open_attempt_ids"] == []
     assert a.get(card + "/versions").is_success
     z = start("self")
     assert answer(a, z).json()["schedule_effect"] == "unscheduled"
@@ -125,8 +132,13 @@ def test_answer_race(library):
     with browser() as b:
         assert b.post(ACTIVATE, json=activation(invite(a)), headers=token(b)).is_success
         login(b, "bob")
+        unfinished = start("self")
+        assert a.get(TODAY).json()["open_attempt_ids"] == [unfinished.split("/")[-1]]
+        assert b.get(TODAY).json()["open_attempt_ids"] == []
+        assert b.get(unfinished).status_code == 404
         for path in (x, x + "/comparison", history, source):
             assert b.get(path).status_code == 404
         assert answer(b, x).status_code == 404
     assert a.delete(card, headers=keyed(a)).status_code == 204
+    assert a.get(TODAY).json()["open_attempt_ids"] == []
     assert not a.get(old + "/comparison").json()["version_available"]

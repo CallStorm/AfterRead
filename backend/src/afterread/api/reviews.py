@@ -42,6 +42,7 @@ class FollowUp(BaseModel):
 class Today(BaseModel):
     reviews: list[DueCard]
     followups: list[FollowUp]
+    open_attempt_ids: list[UUID] | None = None
 
 
 class Start(Input):
@@ -132,7 +133,20 @@ def today(context: ReaderContext) -> Today:
     """,
         (reader.account_id,),
     )
-    return Today(reviews=[DueCard(card_id=c, due_at=d) for c, d in rows], followups=[])
+    attempts = conn.execute(
+        """
+        SELECT a.id FROM review_attempts a JOIN cards c
+          ON (c.reader_id,c.id)=(a.reader_id,a.card_id)
+        WHERE a.reader_id=%s AND a.answered_at IS NULL AND a.left_at IS NULL
+          AND c.deleted_at IS NULL ORDER BY a.started_at DESC,a.id DESC
+    """,
+        (reader.account_id,),
+    )
+    return Today(
+        reviews=[DueCard(card_id=c, due_at=d) for c, d in rows],
+        followups=[],
+        open_attempt_ids=[row[0] for row in attempts],
+    )
 
 
 @router.post("/cards/{card_id}/attempts", operation_id="startAttempt", status_code=201)

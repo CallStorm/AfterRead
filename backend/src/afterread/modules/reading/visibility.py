@@ -30,20 +30,22 @@ def safe_question(card):
     return question
 
 
-def require_history(conn, owner, card_id):
-    # A completed parallel attempt unlocks comparison even if another tab remains open.
-    if (
-        conn.execute(
-            """
-        SELECT FROM review_attempts pending
-        WHERE reader_id=%s AND card_id=%s AND answered_at IS NULL AND left_at IS NULL
-        AND NOT EXISTS (SELECT FROM review_attempts done
+# A completed parallel attempt unlocks comparison even if another tab remains open.
+PROTECTED = """
+    EXISTS (SELECT FROM review_attempts pending
+        WHERE (pending.reader_id,pending.card_id)=(c.reader_id,c.id)
+          AND pending.answered_at IS NULL AND pending.left_at IS NULL
+          AND NOT EXISTS (SELECT FROM review_attempts done
             WHERE (done.reader_id,done.card_id)=(pending.reader_id,pending.card_id)
-              AND done.answered_at>=pending.started_at)
-        LIMIT 1
-    """,
-            (owner, card_id),
-        ).fetchone()
-        is not None
-    ):
+              AND done.answered_at>=pending.started_at))
+"""
+
+
+def require_history(conn, owner, card_id):
+    blocked = conn.execute(
+        "SELECT 1 FROM cards c WHERE c.reader_id=%s AND c.id=%s AND c.deleted_at IS NULL AND "
+        + PROTECTED,
+        (owner, card_id),
+    ).fetchone()
+    if blocked:
         raise SessionError(409, "ANSWER_REQUIRED")

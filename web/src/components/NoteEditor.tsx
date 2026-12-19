@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { EditorContent, useEditor, type JSONContent, type Editor } from '@tiptap/react'
 import { Attachments, ImageBlock, imageKeys, type UploadState } from './NoteImages'
-import { imageUrl, Uploads } from '../features/reading/Uploads'
+import { imageUrl, Preview, Uploads } from '../features/reading/Uploads'
 import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
@@ -103,7 +103,7 @@ export function DocumentView({ doc }: { doc: JSONContent }) {
       case 'image': {
         const src = imageUrl(node.attrs?.asset_id)
         return <a key={index} className="embedded" href={src} target="_blank" rel="noreferrer">
-          <img loading="lazy" src={src} alt={'查看原图 ' + (index + 1)} />
+          <Preview id={node.attrs?.asset_id} alt={'查看原图 ' + (index + 1)} />
         </a>
       }
       case 'heading': return <div key={index} role="heading" aria-level={node.attrs?.level}>{children}</div>

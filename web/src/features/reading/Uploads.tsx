@@ -13,6 +13,17 @@ export function imageUrl(id: string, variant = 'original') {
   return '/api/v1/assets/' + encodeURIComponent(id) + '/content?variant=' + variant
 }
 
+// A committed note can be read before its worker has generated the preview.
+export function Preview({ id, alt, className, onError }: {
+  id: string; alt: string; className?: string; onError?: () => void
+}) {
+  const [missing, setMissing] = useState<string>()
+  const original = missing === id
+  return <img loading="lazy" className={className} alt={alt}
+    src={imageUrl(id, original ? 'original' : 'thumbnail')}
+    onError={() => original ? onError?.() : setMissing(id)} />
+}
+
 export function useUploads(token: string, kind: 'cover' | 'page', initial: string[] = []) {
   const [rows, setRows] = useState<Row[]>(() => initial.map(id => ({ id, key: id, state: 'ready' })))
   const controllers = useRef(new Map<string, AbortController>())

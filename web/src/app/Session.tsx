@@ -5,6 +5,7 @@ import landscape from '../lychee.png'
 import { Activate } from '../features/settings/Activate'
 import { Members } from '../features/settings/Members'
 import { Shelf } from '../features/library/Shelf'
+import { Jobs } from '../features/settings/Jobs'
 import { Recover, Security } from '../features/settings/Security'
 
 export type Account = {
@@ -227,6 +228,7 @@ function Study({ account, token, onExpired }: { account: Account; token: string;
         </div>
       </section>
       <Shelf token={token} />
+      <Jobs token={token} />
       <section className="panel" id="devices">
         <div className="panel-heading">
           <h2>

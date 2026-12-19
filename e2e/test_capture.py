@@ -55,7 +55,7 @@ def test_capture_retry(accounts, page):
     expect(note.get_by_text("鲜荔枝的时间成本")).to_be_visible()
     images = note.locator("img")
     expect(images).to_have_count(2)
-    sources = images.evaluate_all("imgs => imgs.map(i => i.src)")
+    sources = images.evaluate_all("imgs => imgs.map(i => i.closest('a').href)")
     assert len(set(sources)) == 2 and len(puts) == 3 and puts[2] == puts[1]
     button(page, "历史版本").click()
     expect(page.get_by_text("第 1 版", exact=True)).to_be_visible()
@@ -129,7 +129,7 @@ def test_capture_image_only_and_private_revisions(accounts, page):
     expect(note).to_have_count(0)
     page.get_by_label("切换遍次").select_option(label="第 1 遍 · 已读完")
     expect(note.get_by_text("卷二")).to_be_visible()
-    original = note.locator("img").evaluate("image => image.src")
+    original = note.locator("img").evaluate("image => image.closest('a').href")
     assert page.request.get(original).status == 200
     page.once("dialog", lambda dialog: dialog.accept())
     button(page, "删除笔记").click()

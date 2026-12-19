@@ -1,0 +1,13 @@
+.jobs .panel-heading { flex-wrap: wrap; }
+.jobs .panel-heading span { color: #557260; font: 18px sans-serif; }
+.jobs .job, .job-filters, .job-empty { border-top: 1px solid #ebede6; padding: 14px 0; }
+.jobs .job { overflow-wrap: anywhere; }
+.job .tag[data-state=failed], .job .tag[data-state=unknown] { color: #964428; background: #fff1e8; }
+.job .tag[data-state=paused], .job .tag[data-state=pausing] { color: #765414; background: #fbf3d6; }
+.job progress { width: 84px; height: 9px; accent-color: #155444; }
+.job-info { margin-top: 10px; padding: 12px; background: #f6f7f0; border-radius: 9px; line-height: 1.7; }
+.job-filters select { padding: 8px 12px; background: white; border: 1px solid #d3dbce; border-radius: 8px; color: inherit; }
+.job-filters label { font-size: 14px; }
+.job-filters input { accent-color: #155444; }
+.job-filters button { margin-left: auto; }
+.job .quiet { padding-inline: 7px; font-size: 14px; }

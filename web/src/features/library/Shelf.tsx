@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { messageFor } from '../../clients/http'
-import { imageUrl } from '../reading/Uploads'
+import { Preview } from '../reading/Uploads'
 import { More, useFeed, useItem, useWrite } from '../reading/data'
 import { Progress } from '../reading/Progress'
 import { BookForm, Catalog, type Book, type Edition } from './BookForm'
@@ -18,7 +18,7 @@ type Run = {
 function Cover({ book }: { book: Book }) {
   const [failed, setFailed] = useState<string>()
   return book.cover_asset_id && failed !== book.cover_asset_id
-    ? <img className="cover" loading="lazy" src={imageUrl(book.cover_asset_id)} alt=""
+    ? <Preview className="cover" id={book.cover_asset_id} alt=""
         onError={() => setFailed(book.cover_asset_id)} />
     : <span aria-hidden="true" className={'cover cloth dye' + (book.title.codePointAt(0)! % 4)}>
       <span>{book.title}</span></span>

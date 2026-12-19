@@ -173,7 +173,8 @@ def read_asset(asset_id: UUID, context: ReaderContext,
 def has_references(conn, reader_id, asset: Asset) -> bool:
     return conn.execute("""
         SELECT EXISTS (SELECT FROM source_links WHERE reader_id = %s AND basis_id = %s)
-    """, (reader_id, asset.source_id)).fetchone()[0]
+            OR EXISTS (SELECT FROM library_books WHERE reader_id = %s AND cover_id = %s AND deleted_at IS NULL)
+    """, (reader_id, asset.source_id, reader_id, asset.asset_id)).fetchone()[0]
 
 
 @router.delete("/assets/{asset_id}", operation_id="deleteAsset", status_code=204)

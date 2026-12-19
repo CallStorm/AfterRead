@@ -4,6 +4,7 @@ from fastapi import Depends, FastAPI, Response
 
 from afterread.api.assets import router as assets_router
 from afterread.api.errors import install_handlers, problem_response
+from afterread.api.library import router as library_router
 from afterread.api.health import database_ready
 from afterread.api.members import router as members_router
 from afterread.api.recovery import router as recovery_router
@@ -20,6 +21,7 @@ def create_app() -> FastAPI:
     app.include_router(router, prefix="/api/v1", dependencies=[Depends(protect)])
     app.include_router(members_router, prefix="/api/v1", dependencies=[Depends(protect)])
     app.include_router(recovery_router, prefix="/api/v1", dependencies=[Depends(protect)])
+    app.include_router(library_router, prefix="/api/v1", dependencies=[Depends(protect)])
     app.include_router(assets_router, prefix="/api/v1", dependencies=[Depends(protect)])
 
     @app.exception_handler(SessionError)

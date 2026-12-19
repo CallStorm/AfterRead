@@ -3,7 +3,8 @@ import type { JSONContent } from '@tiptap/core'
 import { DocumentView, NoteEditor } from '../../components/NoteEditor'
 import { messageFor } from '../../clients/http'
 import { More, useFeed, useItem, useWrite } from './data'
-import { imageUrl, Uploads, useUploads } from './Uploads'
+import { useUploads } from './Uploads'
+import { withImages, snapshot, imageKeys } from '../../components/NoteImages'
 import './workspace.css'
 
 const kinds = { thought: '我的想法', excerpt: '原文摘录', question: '我的疑问', image: '图片书摘', initial: '独立判断' }
@@ -19,6 +20,12 @@ function textOf(node?: JSONContent): string {
   return node?.text ?? node?.content?.map(textOf).join('') ?? ''
 }
 
+// PostgreSQL JSONB can return object keys in a different order.
+function documentKey(doc?: JSONContent) {
+  return JSON.stringify(doc, (_, value) => value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value)
+}
+
 function Composer({ token, readingId, initial, finish, onSaved, onDirty }: Context & {
   initial?: Note; finish: () => void; onSaved: (note: Note) => void; onDirty: (value: boolean) => void
 }) {
@@ -26,37 +33,41 @@ function Composer({ token, readingId, initial, finish, onSaved, onDirty }: Conte
   const [kind, setKind] = useState<Kind>(initial?.kind ?? 'thought')
   const [later, setLater] = useState(initial?.think_later ?? false)
   const [location, setLocation] = useState(initial?.location ?? '')
-  const [doc, setDoc] = useState(initial?.doc)
+  const [original] = useState(() => withImages(initial?.doc, initial?.asset_ids))
+  const [doc, setDoc] = useState(original)
   const [text, setText] = useState(textOf(initial?.doc))
   const uploads = useUploads(token, 'page', initial?.asset_ids)
+  const keys = new Set(imageKeys(doc))
+  const failed = uploads.rows.some(row => keys.has(row.key) && ['failed', 'cleanup'].includes(row.state))
+  const ready = snapshot(doc, uploads.rows)
   const { busy, error, write } = useWrite(token)
   const hasText = Boolean(text.trim())
-  const valid = hasText || (kind !== 'initial' && uploads.ids.length > 0)
-  const unchanged = base && JSON.stringify(base.asset_ids ?? []) === JSON.stringify(uploads.ids)
-    && JSON.stringify(base.doc) === JSON.stringify(hasText ? doc : undefined)
+  const valid = hasText || (kind !== 'initial' && ready.ids.length > 0)
+  const unchanged = base && JSON.stringify(base.asset_ids ?? []) === JSON.stringify(ready.ids)
+    && documentKey(base.doc) === documentKey(ready.doc)
     && (base.location ?? '') === location.trim()
 
   useEffect(() => {
-    const dirty = Boolean(hasText || location || uploads.rows.length || base)
+    const dirty = Boolean(hasText || location || keys.size || base)
     onDirty(dirty)
-    if (!dirty || (unchanged && !uploads.failed)) return
+    if (!dirty || (unchanged && !failed)) return
     function warn(event: BeforeUnloadEvent) { event.preventDefault(); event.returnValue = true }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [hasText, location, uploads.rows.length, uploads.failed, base, unchanged, onDirty])
+  }, [hasText, location, keys.size, failed, base, unchanged, onDirty])
 
   async function submit() {
     if (!valid || uploads.busy || unchanged || busy) return
     const path = base ? '/notes/' + base.note_id + '/versions' : '/readings/' + readingId + '/notes'
     const saved = await write<Note>(path, {
       ...(base ? { base_version_id: base.version_id } : { kind, think_later: later }),
-      doc: hasText ? doc : undefined, location: location.trim() || undefined,
-      asset_ids: uploads.ids.length ? uploads.ids : undefined,
+      doc: ready.doc, location: location.trim() || undefined,
+      asset_ids: ready.ids.length ? ready.ids : undefined,
     })
     if (!saved) return
     uploads.committed()
     onSaved(saved.value)
-    if (uploads.failed) setBase(saved.value)
+    if (failed) setBase(saved.value)
     else finish()
   }
 
@@ -69,7 +80,7 @@ function Composer({ token, readingId, initial, finish, onSaved, onDirty }: Conte
             {Object.entries(kinds).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
           </select>}
       </div>
-      <NoteEditor disabled={busy} initial={initial?.doc} attach={uploads.add}
+      <NoteEditor disabled={busy} initial={original} uploads={uploads}
         change={(value, plain) => { setDoc(value); setText(plain) }} />
       <div className="line capture-fields">
         <input aria-label="笔记位置" placeholder="页码或章节（选填）" value={location}
@@ -77,16 +88,16 @@ function Composer({ token, readingId, initial, finish, onSaved, onDirty }: Conte
         {!base && <label><input type="checkbox" checked={later}
           onChange={e => setLater(e.target.checked)} /> 稍后思考</label>}
       </div>
-      <Uploads uploads={uploads} disabled={busy} />
+
       {kind === 'initial' && !hasText && <small>独立判断需要写下自己的想法。</small>}
-      {uploads.failed && <small role="status">{base && unchanged
+      {failed && <small role="status">{base && unchanged
         ? '已保存可用内容。重试图片后保存修订，即可补到这条笔记。'
         : '失败的图片暂不保存。可以先保存正文和已上传的图片，随后重试。'}</small>}
       {error && <small role="alert">{error}</small>}
       <div className="line">
         <button disabled={!valid || uploads.busy || unchanged}>{base ? '保存修订' : '保存笔记'}</button>
         {base && <button type="button" className="quiet" onClick={finish}>结束编辑</button>}
-        {!base && (hasText || location || uploads.rows.length > 0) &&
+        {!base && (hasText || location || keys.size > 0) &&
           <button type="button" className="quiet" onClick={() => {
             if (window.confirm('放弃未保存的内容？')) finish()
           }}>放弃草稿</button>}
@@ -120,12 +131,7 @@ function Visibility({ token, note }: { token: string; note: Note }) {
 function Body({ note }: { note: Note }) {
   return <>
     {note.location && <small>{note.location}</small>}
-    {note.doc && <DocumentView doc={note.doc} />}
-    {note.asset_ids?.length ? <div className="line photos">
-      {note.asset_ids.map((id, i) => <a key={id} href={imageUrl(id)} target="_blank" rel="noreferrer">
-        <img loading="lazy" src={imageUrl(id)} alt={'查看原图 ' + (i + 1)} />
-      </a>)}
-    </div> : null}
+    <DocumentView doc={withImages(note.doc, note.asset_ids) ?? {}} />
   </>
 }
 

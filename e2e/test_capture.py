@@ -41,6 +41,7 @@ def test_capture_retry(accounts, page):
     page.get_by_label("稍后思考", exact=True).check()
     button(page, "保存笔记").click()
     expect(button(page, "保存修订")).to_be_visible()
+    expect(button(page, "保存修订")).to_be_disabled()
     button(page, "重试上传").click()
     expect(page.locator(".attachment img")).to_have_count(2)
     button(page, "保存修订").click()
@@ -92,13 +93,18 @@ def test_capture_image_only_and_private_revisions(accounts, page):
     note = page.locator("article.note")
     expect(note.locator("img")).to_have_count(1)
     button(page, "编辑").click()
-    editor.fill("岭南，")
-    editor.press("End")
+    editor.press("Control+End")
+    editor.press("Enter")
+    page.keyboard.insert_text("岭南，")
     editor.press("Control+b")
     page.keyboard.insert_text("驿道")
     page.get_by_label("笔记位置").fill("卷二")
     button(page, "保存修订").click()
     expect(note.locator("strong").filter(has_text="驿道")).to_be_visible()
+    expect(note.locator(".prose img")).to_have_count(1)
+    assert note.locator(".prose").evaluate("""p => Boolean(
+        p.querySelector('img').compareDocumentPosition(p.querySelector('strong')) &
+        Node.DOCUMENT_POSITION_FOLLOWING)""")
     button(page, "出处与权限").click()
     search = page.get_by_label("允许检索")
     cross = page.get_by_label("允许跨书引用")
@@ -123,6 +129,9 @@ def test_capture_image_only_and_private_revisions(accounts, page):
     expect(note).to_have_count(0)
     page.get_by_label("切换遍次").select_option(label="第 1 遍 · 已读完")
     expect(note.get_by_text("卷二")).to_be_visible()
+    original = note.locator("img").evaluate("image => image.src")
+    assert page.request.get(original).status == 200
     page.once("dialog", lambda dialog: dialog.accept())
     button(page, "删除笔记").click()
     expect(note).to_have_count(0)
+    assert page.request.get(original).status == 404

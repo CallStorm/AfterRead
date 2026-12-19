@@ -1,5 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { EditorContent, useEditor, type JSONContent } from '@tiptap/react'
+import { EditorContent, useEditor, type JSONContent, type Editor } from '@tiptap/react'
+import { Attachments, ImageBlock, imageKeys, type UploadState } from './NoteImages'
+import { imageUrl, Uploads } from '../features/reading/Uploads'
 import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
@@ -15,38 +17,57 @@ type Props = {
   initial?: JSONContent
   disabled: boolean
   change: (document: JSONContent, text: string) => void
-  attach: (files: File[]) => void
+  uploads: UploadState
 }
 
 export function NoteEditor(props: Props) {
   const actions = useRef(props)
   actions.current = props
-  function receive(data: DataTransfer | null) {
-    const files = Array.from(data?.files ?? [])
+  function receive(files: File[], pos?: number, text?: string) {
     if (!files.length) return false
-    if (!actions.current.disabled) actions.current.attach(files)
+    if (!editor || actions.current.disabled) return true
+    if (text) editor.view.dispatch(editor.state.tr.insertText(text))
+    const keys = actions.current.uploads.add(files)
+    const nodes = keys.map(key => ({ type: 'image', attrs: { asset_id: key } }))
+    editor.chain().focus().insertContentAt(pos ?? editor.state.selection.from, nodes).run()
     return true
   }
-  const editor = useEditor({
+  const editor: Editor | null = useEditor({
     injectCSS: false,
     extensions: [Document, Paragraph, Text, Bold, Italic, HardBreak, Heading.configure({ levels: [1, 2, 3] }),
-      Blockquote, BulletList, OrderedList, ListItem, UndoRedo],
+      Blockquote, BulletList, OrderedList, ListItem, UndoRedo, ImageBlock],
     content: props.initial,
     editorProps: {
       attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': '笔记正文', class: 'prose' },
-      handlePaste(view, event) {
-        if (!receive(event.clipboardData)) return false
-        const text = event.clipboardData?.getData('text/plain')
-        if (text && !actions.current.disabled) view.dispatch(view.state.tr.insertText(text))
-        return true
+      handlePaste(_, event) {
+        return receive(Array.from(event.clipboardData?.files ?? []), undefined, event.clipboardData?.getData('text/plain'))
       },
-      handleDrop: (_, event) => receive(event.dataTransfer),
+      handleDrop(view, event) {
+        const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos
+        return receive(Array.from(event.dataTransfer?.files ?? []), pos)
+      },
     },
     onUpdate: ({ editor }) => actions.current.change(editor.getJSON(), editor.getText()),
   })
   useEffect(() => { editor?.setEditable(!props.disabled, false) }, [editor, props.disabled])
 
-  return <div className="notepad">
+  const uploads = props.uploads
+  const keys = new Set(imageKeys(editor?.getJSON()))
+  const visible = uploads.rows.filter(row => keys.has(row.key))
+  useEffect(() => {
+    if (!editor) return
+    const transaction = editor.state.tr
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'image' && !uploads.rows.some(r => r.key === node.attrs.asset_id)) {
+        const at = transaction.mapping.map(pos)
+        transaction.delete(at, at + node.nodeSize)
+      }
+    })
+    if (transaction.docChanged) editor.view.dispatch(transaction.setMeta('addToHistory', false))
+  }, [editor, uploads.rows])
+
+  return <Attachments.Provider value={uploads.rows}>
+    <div className="notepad">
     <EditorContent editor={editor} />
     {editor && <details>
       <summary>文字格式</summary>
@@ -59,7 +80,9 @@ export function NoteEditor(props: Props) {
         <button type="button" className="quiet" onClick={() => editor.chain().focus().undo().run()}>撤销</button>
       </div>
     </details>}
-  </div>
+    </div>
+    <Uploads uploads={{ ...uploads, rows: visible }} disabled={props.disabled} insert={files => receive(files)} />
+  </Attachments.Provider>
 }
 
 // Render only supported nodes. Never interpret stored text as HTML.
@@ -77,6 +100,12 @@ export function DocumentView({ doc }: { doc: JSONContent }) {
       }
       case 'paragraph': return <p key={index}>{children ?? <br />}</p>
       case 'hardBreak': return <br key={index} />
+      case 'image': {
+        const src = imageUrl(node.attrs?.asset_id)
+        return <a key={index} className="embedded" href={src} target="_blank" rel="noreferrer">
+          <img loading="lazy" src={src} alt={'查看原图 ' + (index + 1)} />
+        </a>
+      }
       case 'heading': return <div key={index} role="heading" aria-level={node.attrs?.level}>{children}</div>
       case 'blockquote': return <blockquote key={index}>{children}</blockquote>
       case 'bulletList': return <ul key={index}>{children}</ul>

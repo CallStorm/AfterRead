@@ -72,6 +72,7 @@ export function useUploads(token: string, kind: 'cover' | 'page', initial: strin
   }
 
   function add(files: File[]) {
+    const keys = []
     for (const file of kind === 'cover' ? files.slice(0, 1) : files) {
       const row: Row = { file, key: crypto.randomUUID(), putKey: crypto.randomUUID(), state: 'saving' }
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || !file.size || file.size > 16 * 1024 ** 2) {
@@ -80,8 +81,10 @@ export function useUploads(token: string, kind: 'cover' | 'page', initial: strin
         row.file = undefined
       }
       setRows(items => [...items, row])
+      keys.push(row.key)
       if (row.file) void upload(row)
     }
+    return keys
   }
 
   async function remove(row: Row) {
@@ -112,7 +115,8 @@ export function useUploads(token: string, kind: 'cover' | 'page', initial: strin
   }
 }
 
-export function Uploads({ uploads, cover = false, disabled = false }: {
+export function Uploads({ uploads, cover = false, disabled = false, insert }: {
+  insert?: (files: File[]) => void
   uploads: ReturnType<typeof useUploads>; cover?: boolean; disabled?: boolean
 }) {
   const label = cover ? '上传封面' : '添加图片'
@@ -134,7 +138,7 @@ export function Uploads({ uploads, cover = false, disabled = false }: {
       {(!cover || !uploads.rows.length) && (
         <label className="file-picker">
           <input type="file" aria-label={label} disabled={disabled} multiple={!cover} accept="image/jpeg,image/png,image/webp"
-            onChange={e => { uploads.add(Array.from(e.target.files ?? [])); e.target.value = '' }} />
+            onChange={e => { (insert ?? uploads.add)(Array.from(e.target.files ?? [])); e.target.value = '' }} />
           <span aria-hidden="true">＋</span>{label}
         </label>
       )}

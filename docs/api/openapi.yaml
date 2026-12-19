@@ -1780,6 +1780,10 @@ paths:
       operationId: requestHint
       summary: 本人主动请求有限提示
       parameters:
+      - name: leave
+        in: query
+        description: 仅在本人明确退出时传 true，结束本次独立作答，不推进计划。仅请求提示不会解除资料限制。
+        schema: {type: boolean, default: false}
       - {$ref: '#/components/parameters/attempt_id'}
       - {$ref: '#/components/parameters/csrf'}
       - {$ref: '#/components/parameters/key'}
@@ -3635,6 +3639,10 @@ components:
       additionalProperties: false
       required: [reviews, followups]
       properties:
+        open_attempt_ids:
+          description: 本人未完成且可恢复的温习，按开始时间倒序排列，不含原卡内容。
+          type: array
+          items: {type: string, format: uuid}
         reviews:
           type: array
           items: {$ref: '#/components/schemas/DueCard'}

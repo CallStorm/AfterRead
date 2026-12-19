@@ -6,6 +6,7 @@ import { Activate } from '../features/settings/Activate'
 import { Members } from '../features/settings/Members'
 import { Shelf } from '../features/library/Shelf'
 import { Jobs } from '../features/settings/Jobs'
+import { ReviewGate } from '../features/knowledge/Review'
 import { Recover, Security } from '../features/settings/Security'
 
 export type Account = {
@@ -101,8 +102,9 @@ export function Session() {
     <SignIn key={state.csrf_token} token={state.csrf_token} onLogin={changed} />
   )
 
-  return <Study key={state.csrf_token} token={state.csrf_token} account={state.account}
-    onExpired={changed} />
+  return <ReviewGate key={state.csrf_token} token={state.csrf_token}>
+    <Study token={state.csrf_token} account={state.account} onExpired={changed} />
+  </ReviewGate>
 }
 
 function SignIn({ token, onLogin }: { token: string; onLogin: () => void }) {

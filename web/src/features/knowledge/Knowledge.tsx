@@ -11,7 +11,10 @@ export type Version = Viewpoint & {
   card_id: string; version_id: string; version_no: number; source_id: string
   reading_id?: string; confirmed_at: string
 }
-export type Card = { card_id: string; archived: boolean; current: Version }
+export type Card = {
+  card_id: string; archived: boolean; current: Version
+  schedule?: { state: 'active' | 'paused' | 'stopped'; next_due_at?: string; completed_count: number; revision: string }
+}
 export type Content = Viewpoint & { kind: 'knowledge' } & (
   { mode: 'create'; related_card_version_id?: string } |
   { mode: 'revise'; target_card_id: string; base_version_id: string }

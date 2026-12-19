@@ -1,0 +1,12 @@
+.today { margin: 20px 0; padding: 20px 24px; border-radius: 14px; background: #eef1e5; }
+.today small { margin-top: 6px; }
+.review { max-width: 780px; margin: 0 auto; }
+.review .paper { padding: clamp(20px, 5vw, 55px); gap: 25px; }
+.review h1 { color: #557466; font: bold 17px var(--serif); }
+.review h2 { font-size: clamp(22px, 3vw, 30px); line-height: 1.65; }
+.review textarea { display: block; margin-top: 8px; width: 100%; resize: vertical; min-height: 180px;
+  padding: 16px; font: 17px/1.8 var(--serif); color: #20352f; border: 1px solid #b8c9b9;
+  border-radius: 12px; background: #fbfcf7; }
+.review textarea:focus { outline: 2px solid #286453; }
+.answer { white-space: pre-wrap; padding: 18px; background: #f4f6ef; border-radius: 12px; }
+.comparison-point { border-top: 1px solid #d4dfd3; padding-top: 18px; }

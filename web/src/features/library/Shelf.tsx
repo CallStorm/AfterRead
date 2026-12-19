@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { messageFor } from '../../clients/http'
 import { Preview } from '../reading/Uploads'
+import { Today } from '../home/Today'
 import { More, useFeed, useItem, useWrite } from '../reading/data'
 import { Progress } from '../reading/Progress'
 import { BookForm, Catalog, type Book, type Edition } from './BookForm'
@@ -215,6 +216,7 @@ export function Shelf({ token }: { token: string }) {
             <button onClick={() => setEditing('new')}><span aria-hidden="true">＋</span>添加书籍</button>
           </div>
         </div>
+        <Today />
         <nav className="line filters" aria-label="书架分类">
           {Object.entries(filters).map(([key, name]) => <button key={key} className="quiet"
             aria-pressed={key === filter} onClick={() => setFilter(key)}>{name}</button>)}

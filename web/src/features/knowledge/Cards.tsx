@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { messageFor } from '../../clients/http'
 import { More, useFeed, useItem, useWrite } from '../reading/data'
 import { DraftEditor } from './DraftEditor'
+import { AnswerHistory, ScheduleForm, useLaunchReview } from './Review'
 import { Evidence, Point, type Card, type Draft, type Version } from './Knowledge'
 
 function History({ card }: { card: Card }) {
@@ -26,6 +27,7 @@ function History({ card }: { card: Card }) {
 function CardEntry({ token, card, readingId }: { token: string; card: Card; readingId?: string }) {
   const [panel, setPanel] = useState('')
   const path = '/cards/' + card.card_id
+  const launch = useLaunchReview()
   const { write, error, busy } = useWrite(token)
   const version = card.current
   function toggle(name: string) { setPanel(panel === name ? '' : name) }
@@ -41,6 +43,11 @@ function CardEntry({ token, card, readingId }: { token: string; card: Card; read
     <Point value={version} />
     <div className="line">
       {!card.archived && <button disabled={busy} onClick={() => setPanel('revise')}>修订观点</button>}
+      {!card.archived && <>
+        <button className="quiet" disabled={busy} onClick={() => launch(card.card_id, 'self')}>自主温习</button>
+        <button className="quiet" aria-expanded={panel === 'schedule'} onClick={() => toggle('schedule')}>温习计划</button>
+      </>}
+      <button className="quiet" aria-expanded={panel === 'answers'} onClick={() => toggle('answers')}>历次回答</button>
       {!!version.source_ids.length && <button className="quiet" aria-expanded={panel === 'source'}
         onClick={() => toggle('source')}>查看出处</button>}
       <button className="quiet" aria-expanded={panel === 'versions'} onClick={() => toggle('versions')}>历次版本</button>
@@ -51,6 +58,8 @@ function CardEntry({ token, card, readingId }: { token: string; card: Card; read
     </div>
     {panel === 'source' && <Evidence ids={version.source_ids} />}
     {panel === 'versions' && <History card={card} />}
+    {panel === 'schedule' && !card.archived && <ScheduleForm token={token} card={card} />}
+    {panel === 'answers' && <AnswerHistory cardId={card.card_id} />}
     {error && <small role="alert">{error}</small>}
     {panel === 'revise' && <DraftEditor token={token} readingId={readingId}
       original={version} close={() => setPanel('')} />}

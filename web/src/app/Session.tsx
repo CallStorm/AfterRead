@@ -4,6 +4,7 @@ import { api, ApiError, messageFor } from '../clients/http'
 import landscape from '../lychee.png'
 import { Activate } from '../features/settings/Activate'
 import { Members } from '../features/settings/Members'
+import { Shelf } from '../features/library/Shelf'
 import { Recover, Security } from '../features/settings/Security'
 
 export type Account = {
@@ -225,7 +226,8 @@ function Study({ account, token, onExpired }: { account: Account; token: string;
           <p>{account.display_name}，欢迎回来。</p>
         </div>
       </section>
-      <section className="panel">
+      <Shelf token={token} />
+      <section className="panel" id="devices">
         <div className="panel-heading">
           <h2>
             <button type="button" className="device-list" title="刷新登录设备" onClick={() => devices.refetch()}>

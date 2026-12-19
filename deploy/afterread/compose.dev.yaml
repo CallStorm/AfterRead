@@ -10,6 +10,18 @@ x-runtime: &runtime
     AFTERREAD_DATABASE_URL: postgresql://afterread_app:${AFTERREAD_DEV_APP_PASSWORD:?}@postgres:5432/afterread_dev
     AFTERREAD_DISPATCH_MODE: transaction
 
+x-storage-runtime: &storage-runtime
+    <<: *runtime
+    networks: [default, storage]
+    volumes:
+      - storage-keys:/keys:ro
+    environment:
+      <<: *runtime-env
+      AFTERREAD_S3_ENDPOINT: http://seaweedfs:8333
+      AFTERREAD_S3_CONFIG: /keys/s3.json
+      AFTERREAD_ASSET_MAX_BYTES: ${AFTERREAD_ASSET_MAX_BYTES:-16777216}
+      AFTERREAD_ASSET_MAX_PIXELS: ${AFTERREAD_ASSET_MAX_PIXELS:-40000000}
+
 services:
   web:
     build:
@@ -96,20 +108,11 @@ services:
       retries: 20
 
   worker:
-    <<: *runtime
+    <<: *storage-runtime
     command: ["python", "-m", "afterread.jobs.worker"]
 
   api:
-    <<: *runtime
-    networks: [default, storage]
-    volumes:
-      - storage-keys:/keys:ro
-    environment:
-      <<: *runtime-env
-      AFTERREAD_S3_ENDPOINT: http://seaweedfs:8333
-      AFTERREAD_S3_CONFIG: /keys/s3.json
-      AFTERREAD_ASSET_MAX_BYTES: ${AFTERREAD_ASSET_MAX_BYTES:-16777216}
-      AFTERREAD_ASSET_MAX_PIXELS: ${AFTERREAD_ASSET_MAX_PIXELS:-40000000}
+    <<: *storage-runtime
     ports:
       - "127.0.0.1:${AFTERREAD_DEV_API_PORT:-18000}:8000"
     healthcheck:

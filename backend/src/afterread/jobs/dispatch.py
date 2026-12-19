@@ -30,3 +30,39 @@ async def enqueue(oban: Oban, conn: AsyncConnection, job: Job) -> Job:
     if raw.driver_connection.autocommit:
         raise ValueError("Enqueue cannot use an autocommit connection")
     return await oban.enqueue(job, conn=conn)
+
+
+def deliver(conn, reader_id, job_id, version):
+    # The API uses synchronous psycopg. Insert the Oban job on that exact
+    # connection, never on an independent async pool transaction.
+    from psycopg.pq import TransactionStatus
+    from psycopg.types.json import Jsonb
+    from afterread.jobs.thumbnails import ImageBatch
+
+    if conn.info.transaction_status != TransactionStatus.INTRANS:
+        raise ValueError("Enqueue requires an active business transaction")
+    job = ImageBatch.new(
+        {"reader_id": str(reader_id), "job_id": str(job_id), "version": version}
+    )
+    conn.execute(
+        "INSERT INTO oban.oban_jobs(worker,queue,args) VALUES(%s,%s,%s)",
+        (job.worker, job.queue, Jsonb(job.args)),
+    )
+
+
+def schedule(conn, reader_id, source_id, kind):
+    if os.getenv("AFTERREAD_DISPATCH_MODE", "transaction") != "transaction":
+        raise ValueError("Only transaction dispatch is supported")
+    row = conn.execute(
+        """
+        INSERT INTO jobs(reader_id,kind,source_id,source_epoch,dedup_key)
+        SELECT reader_id,%s,id,auth_epoch,%s || ':' || id || ':' || auth_epoch
+        FROM sources WHERE reader_id=%s AND id=%s AND asset_id IS NOT NULL
+        AND NOT EXISTS (SELECT FROM assets t WHERE t.reader_id=sources.reader_id
+            AND t.parent_id=sources.asset_id AND t.state='ready')
+        ON CONFLICT(reader_id,dedup_key) DO NOTHING RETURNING id,version
+    """,
+        (kind, kind, reader_id, source_id),
+    ).fetchone()
+    if row:
+        deliver(conn, reader_id, *row)

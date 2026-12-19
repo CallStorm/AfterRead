@@ -15,7 +15,7 @@ from afterread.adapters.s3 import (
 from afterread.api.session import ReaderContext, RequestKey, SessionError, connect, cookie
 from afterread.modules.accounts.session import digest
 from afterread.modules.reading.sources import has_references, revoke_asset
-from afterread.modules.files.assets import FORMATS, max_bytes, thumbnail, upload_action
+from afterread.modules.files.assets import FORMATS, max_bytes, decode, upload_action
 
 router = APIRouter()
 IMAGES = {mime: {"schema": {"type": "string", "format": "binary"}} for mime in FORMATS}
@@ -117,22 +117,16 @@ def upload_asset(asset_id: UUID, request: Request, context: ReaderContext, key: 
     if action != "upload":
         raise SessionError(409, "ASSET_CONFLICT")
     try:
-        preview = thumbnail(data, media_type)
+        decode(data, media_type).close()
     except ValueError:
         raise SessionError(422, "INVALID_IMAGE") from None
-    preview_hash = sha256(preview).hexdigest()
     try:
         with storage() as client:
             put_immutable(client, obj, data, media_type, checksum)
-            put_immutable(client, obj + ".thumb", preview, "image/webp", preview_hash)
     except StorageUnavailable:
         raise SessionError(503, "STORAGE_UNAVAILABLE") from None
     except ObjectConflict:
         raise SessionError(409, "ASSET_CONFLICT") from None
-    conn.execute("""
-        INSERT INTO assets (reader_id, parent_id, kind, object_key, media_type, byte_size, sha256, state)
-        VALUES (%s, %s, 'thumbnail', %s, 'image/webp', %s, %s, 'ready')
-    """, (reader_id, asset_id, obj + ".thumb", len(preview), preview_hash))
     conn.execute("""
         UPDATE assets SET state = 'ready' WHERE reader_id = %s AND id = %s
     """, (reader_id, asset_id))

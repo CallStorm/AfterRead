@@ -13,9 +13,10 @@ from pydantic import (
 )
 
 from afterread.adapters.postgres import finish_request
+from afterread.jobs.dispatch import schedule
 from afterread.api.assets import claim, find_asset
 from afterread.api.session import ReaderContext, RequestKey, SessionError, cookie
-from afterread.modules.reading.sources import revoke_notes
+from afterread.modules.reading.sources import has_references, revoke_asset, revoke_notes
 from afterread.modules.library.catalog import EDITION_SEARCH, isbn_query
 from afterread.modules.library.readings import allow_next_reading
 
@@ -224,12 +225,24 @@ def lock_book(context, book_id):
     return get_book(book_id, context)
 
 
+def release_cover(context, cover_id):
+    if not cover_id:
+        return
+    conn, reader = context
+    owner = reader.account_id
+    asset, _ = find_asset(conn, owner, cover_id, lock=True, allow_deleted=True)
+    if asset.source_id and not has_references(conn, owner, cover_id, asset.source_id):
+        revoke_asset(conn, owner, cover_id)
+        schedule(conn, owner, asset.source_id, "cleanup")
+
+
 def book_values(context, body):
     conn, reader = context
     if body.cover_asset_id:
         asset, _ = find_asset(conn, reader.account_id, body.cover_asset_id, lock=True)
         if asset.kind != "cover" or asset.state != "ready":
             raise SessionError(404, "RESOURCE_UNAVAILABLE")
+        schedule(conn, reader.account_id, asset.source_id, "thumbnail")
     if body.catalog_book_id:
         one(conn, "SELECT id FROM catalog_books WHERE id=%s", (body.catalog_book_id,))
     return (body.title, Jsonb(body.authors) if body.authors is not None else None,
@@ -261,8 +274,13 @@ def replace_book(book_id: UUID, body: ReplaceBook, context: ReaderContext, key: 
     conn, reader = context
     if claim(conn, "replaceBook", key, f"{book_id}:{body.model_dump_json()}"):
         return get_book(book_id, context)
-    values = book_values(context, body)
     book = lock_book(context, book_id)
+    old_cover = book["cover_asset_id"]
+    if old_cover and old_cover != body.cover_asset_id:
+        # Lock both old and new originals in id order, including concurrent swaps.
+        conn.execute("""SELECT id FROM assets WHERE reader_id=%s AND id IN (%s,%s)
+            ORDER BY id FOR UPDATE""", (reader.account_id, old_cover, body.cover_asset_id))
+    values = book_values(context, body)
     if book["revision"] != body.expected_revision:
         raise SessionError(409, "REVISION_CONFLICT")
     if book["catalog_book_id"] != body.catalog_book_id and conn.execute("""
@@ -278,6 +296,8 @@ def replace_book(book_id: UUID, body: ReplaceBook, context: ReaderContext, key: 
         """, (*values, body.archived, reader.account_id, book_id))
     except UniqueViolation:
         raise SessionError(409, "BOOK_ALREADY_ADDED") from None
+    if old_cover != body.cover_asset_id:
+        release_cover(context, old_cover)
     finish_request(conn, "replaceBook", key, book_id)
     return get_book(book_id, context)
 
@@ -287,11 +307,12 @@ def remove_book(book_id: UUID, context: ReaderContext, key: RequestKey):
     conn, reader = context
     if claim(conn, "removeBook", key, str(book_id)):
         return
-    lock_book(context, book_id)
+    book = lock_book(context, book_id)
     args = reader.account_id, book_id
     conn.execute("UPDATE reading_runs SET deleted_at=now() WHERE reader_id=%s AND library_book_id=%s", args)
     revoke_notes(conn, reader.account_id, book_id=book_id)
     conn.execute("UPDATE library_books SET deleted_at=now(),cover_id=NULL WHERE reader_id=%s AND id=%s", args)
+    release_cover(context, book["cover_asset_id"])
     finish_request(conn, "removeBook", key, book_id)
 
 

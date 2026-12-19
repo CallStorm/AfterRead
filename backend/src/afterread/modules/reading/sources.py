@@ -1,3 +1,6 @@
+from afterread.jobs.dispatch import schedule
+
+
 def revoke_notes(conn, reader_id, *, book_id=None, note_id=None):
     """Detach deleted roots from retrieval and invalidate downstream material."""
     if (book_id is None) == (note_id is None):
@@ -39,6 +42,7 @@ def revoke_notes(conn, reader_id, *, book_id=None, note_id=None):
     for asset_id, source_id in attachments:
         if not has_references(conn, reader_id, asset_id, source_id):
             revoke_asset(conn, reader_id, asset_id)
+            schedule(conn, reader_id, source_id, "cleanup")
 
 
 def has_references(conn, reader_id, asset_id, source_id) -> bool:
@@ -70,4 +74,12 @@ def revoke_asset(conn, reader_id, asset_id):
         WHERE reader_id=%s AND asset_id=%s
     """,
         (reader_id, asset_id),
+    )
+    conn.execute(
+        """
+        UPDATE jobs SET state='cancelled',version=version+1,updated_at=now(),error_code=NULL
+        WHERE reader_id=%s AND source_id=(SELECT id FROM sources WHERE reader_id=%s AND asset_id=%s)
+            AND kind='thumbnail' AND state IN ('queued','running','paused','failed')
+        """,
+        (reader_id, reader_id, asset_id),
     )

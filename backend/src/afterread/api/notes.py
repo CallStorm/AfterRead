@@ -7,6 +7,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
 from afterread.adapters.postgres import finish_request
+from afterread.jobs.dispatch import schedule
 from afterread.api.assets import claim, find_asset
 from afterread.api.library import Input, Limit, Page, RUN, Text, one, page
 from afterread.api.session import ReaderContext, RequestKey, SessionError
@@ -235,6 +236,7 @@ def save(context, key, target, body):
             VALUES (%s,%s,%s,'attachment',%s)""",
             (owner, source, links[aid], position),
         )
+        schedule(conn, owner, links[aid], "thumbnail")
     finish_request(conn, operation, key, version)
     return get_note(note_id, context)
 

@@ -16,7 +16,7 @@ def max_bytes() -> int:
     return int(os.getenv("AFTERREAD_ASSET_MAX_BYTES", "16777216"))
 
 
-def thumbnail(data: bytes, media_type: str) -> bytes:
+def decode(data: bytes, media_type: str) -> Image.Image:
     """Fully validate a single still image before storing either representation."""
     limit = int(os.getenv("AFTERREAD_ASSET_MAX_PIXELS", "40000000"))
     formats = [FORMATS[media_type]]
@@ -27,11 +27,16 @@ def thumbnail(data: bytes, media_type: str) -> bytes:
             image.verify()
         with Image.open(BytesIO(data), formats=formats) as image:
             image.load()
-            image.thumbnail((480, 480))
-            preview = ImageOps.exif_transpose(image).convert("RGBA")
-            preview.info.clear()
-            result = BytesIO()
-            preview.save(result, format="WEBP")
-            return result.getvalue()
+            return image.copy()
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
         raise ValueError("Invalid image") from None
+
+
+def thumbnail(data: bytes, media_type: str) -> bytes:
+    with decode(data, media_type) as image:
+        image.thumbnail((480, 480))
+        preview = ImageOps.exif_transpose(image).convert("RGBA")
+        preview.info.clear()
+        result = BytesIO()
+        preview.save(result, format="WEBP")
+        return result.getvalue()

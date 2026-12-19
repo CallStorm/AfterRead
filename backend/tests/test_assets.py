@@ -166,7 +166,7 @@ def test_storage_is_private_and_retry_never_replaces_bytes(owner, storage):
     original = owner.get(path + "/content")
     assert original.content == data and original.headers["cache-control"] == "no-store"
     preview = owner.get(path + "/content?variant=thumbnail")
-    assert Image.open(BytesIO(preview.content)).height < 960
+    assert preview.status_code == 404  # Unsaved uploads have no background work.
     with browser() as other:
         assert other.post(ACTIVATE, json=activation(invite(owner)), headers=token(other)).is_success
         login(other, "bob")

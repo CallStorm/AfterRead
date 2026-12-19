@@ -54,7 +54,7 @@
 | `getCardVersion` | `GET /cards/{card_id}/versions/{version_id}` | 200 | 打开一版具体观点 |
 | `archiveCard` | `PUT /cards/{card_id}/archive` | 200 | 归档时暂停提醒，恢复时不补发 |
 
-- [ ] **先写失败用例**　放入 `backend/tests/test_confirm.py`。
+- [x] **先写失败用例**　放入 `backend/tests/test_confirm.py`。
 
 ```python
 from afterread.modules.knowledge.confirm import decide_card
@@ -66,8 +66,8 @@ def test_decide_card():
     assert decide_card("revise", "v1", "v2") == "conflict"
 ```
 
-- [ ] 运行 `uv run --project backend pytest backend/tests/test_confirm.py -q`。首次应因缺少 `decide_card` 或断言不满足而失败。若是依赖或数据源错误，先修复环境再重跑。
-- [ ] **实现最小规则**　放入 `backend/src/afterread/modules/knowledge/confirm.py`。
+- [x] 运行 `uv run --project backend pytest backend/tests/test_confirm.py -q`。首次应因缺少 `decide_card` 或断言不满足而失败。若是依赖或数据源错误，先修复环境再重跑。
+- [x] **实现最小规则**　放入 `backend/src/afterread/modules/knowledge/confirm.py`。
 
 ```python
 def decide_card(mode: str, base: str | None, current: str | None) -> str:
@@ -78,11 +78,11 @@ def decide_card(mode: str, base: str | None, current: str | None) -> str:
     return "conflict"
 ```
 
-- [ ] 在 `backend/migrations/versions/0301_cards.py` 中按依赖顺序建表和索引。为私人表同步加入读者约束和行级策略。本次扩展的列与复合外键同事务生效。同时重建仅允许一个来源非空的检查和唯一索引。从空库和上一迁移各验证一次。
-- [ ] 引入 card_version_id 来源和草稿来源关系。先支持知识草稿，其他类型按对应任务启用。允许手动起草、编辑、搁置、拒绝。草稿类型一经创建不得切换，修订和另建按互斥字段校验。
-- [ ] 确认事务按读者、请求键、草稿、目标卡和来源的固定顺序锁定。复核草稿修订标记、基础版本和权限，写卡片版本、关系、确认回执。重复相同决定返回原结果。过期基础版返回 409 并保留编辑，不复活已删除资料。
-- [ ] **验证实际行为**　两个连接抢同一草稿只产生一个结果。两个不同草稿改同一张卡时，一个成功另一个收到版本冲突。归档后不再出现在常用列表，旧关系仍按当时版本展开。
-- [ ] 复跑 `uv run --project backend pytest backend/tests/test_confirm.py -q`，预期全部通过。仅暂存本任务涉及的文件，核对差异后提交。
+- [x] 在 `backend/migrations/versions/0301_cards.py` 中按依赖顺序建表和索引。为私人表同步加入读者约束和行级策略。本次扩展的列与复合外键同事务生效。同时重建仅允许一个来源非空的检查和唯一索引。从空库和上一迁移各验证一次。
+- [x] 引入 card_version_id 来源和草稿来源关系。先支持知识草稿，其他类型按对应任务启用。允许手动起草、编辑、搁置、拒绝。草稿类型一经创建不得切换，修订和另建按互斥字段校验。
+- [x] 确认事务按读者、请求键、草稿、目标卡和来源的固定顺序锁定。复核草稿修订标记、基础版本和权限，写卡片版本、关系、确认回执。重复相同决定返回原结果。过期基础版返回 409 并保留编辑，不复活已删除资料。
+- [x] **验证实际行为**　两个连接抢同一草稿只产生一个结果。两个不同草稿改同一张卡时，一个成功另一个收到版本冲突。归档后不再出现在常用列表，旧关系仍按当时版本展开。
+- [x] 复跑 `uv run --project backend pytest backend/tests/test_confirm.py -q`，预期全部通过。仅暂存本任务涉及的文件，核对差异后提交。
 
 ```shell
 git add -- backend/src/afterread/modules/knowledge/confirm.py backend/migrations/versions/0301_cards.py backend/src/afterread/api/drafts.py backend/src/afterread/api/cards.py backend/src/afterread/modules/reading/sources.py web/src/features/knowledge/DraftEditor.tsx web/src/features/knowledge/Cards.tsx backend/tests/integration/test_confirm_race.py backend/tests/test_confirm.py

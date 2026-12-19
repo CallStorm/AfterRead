@@ -391,8 +391,10 @@ def save_progress(reading_id: UUID, body: Progress, context: ReaderContext, key:
     conn, reader = context
     session_id = claim(conn, "saveProgress", key, f"{reading_id}:{body.model_dump_json()}")
     args = reader.account_id, reading_id
-    one(conn, RUN + " AND id=%s FOR SHARE", args)
+    run = one(conn, RUN + " AND id=%s FOR SHARE", args)
     if not session_id:
+        if run["state"] != "reading":
+            raise SessionError(409, "READING_INACTIVE")
         when = body.occurred_at
         session_id, = conn.execute("""
             INSERT INTO reading_sessions(reader_id,run_id,occurred_at,offset_seconds,local_day,

@@ -22,10 +22,11 @@ function Cover({ book }: { book: Book }) {
       <span>{book.title}</span></span>
 }
 
-function Read({ token, run, archived, current }: {
+function Read({ token, run, archived, current, changes }: {
+  changes: ReturnType<typeof useWrite>
   token: string; run: Run; archived: boolean; current?: string
 }) {
-  const { write, busy, error } = useWrite(token)
+  const { write, busy } = changes
   const active = !archived && run.state === 'reading'
   function change(state: Run['state']) {
     return write('/readings/' + run.reading_id + '/state', { expected_revision: run.revision, state })
@@ -48,7 +49,6 @@ function Read({ token, run, archived, current }: {
           }}>结束本遍</button>}
       </div>
     </div>
-    {error && <small role="alert">{error}</small>}
     <div className="reading-desk">
       <Progress token={token} readingId={run.reading_id} active={active} />
     </div>
@@ -61,9 +61,10 @@ function BookView({ token, id, edition, edit, back }: {
   const path = '/books/' + id
   const info = useItem<Book>(path)
   const runs = useFeed<Run>(path + '/readings')
-  const { busy, error, write } = useWrite(token)
+  const changes = useWrite(token)
+  const { busy, error, write } = changes
   const [selected, setSelected] = useState('')
-  const [starting, setStarting] = useState(false)
+  const [starting, setStarting] = useState<{ pauseId?: string }>()
   const [goal, setGoal] = useState('')
   const [choice, setChoice] = useState(edition)
   const [label, setLabel] = useState('')
@@ -75,12 +76,12 @@ function BookView({ token, id, edition, edit, back }: {
 
   async function start() {
     const result = await write<Run>(path + '/readings', {
-      pause_reading_id: active || undefined, goal: goal.trim() || book?.goal || undefined,
+      pause_reading_id: starting?.pauseId, goal: goal.trim() || book?.goal || undefined,
       edition_id: choice?.edition_id, edition_label: label.trim() || undefined,
     })
     if (result) {
       setSelected(result.value.reading_id)
-      setStarting(false)
+      setStarting(undefined)
       setGoal('')
       setLabel('')
       setChoice(undefined)
@@ -119,15 +120,15 @@ function BookView({ token, id, edition, edit, back }: {
           {book.goal && <div>{book.goal}</div>}
           {!book.archived && runs.isSuccess && !starting && <div className="line">
             {runs.items.length
-              ? <button className="quiet" disabled={busy} onClick={() => setStarting(true)}>再读一遍</button>
+              ? <button className="quiet" disabled={busy} onClick={() => setStarting({ pauseId: active })}>再读一遍</button>
               : <button disabled={busy} onClick={start}>开始阅读</button>}
-            {!runs.items.length && <button className="quiet" disabled={busy} onClick={() => setStarting(true)}>指定版本和目标</button>}
+            {!runs.items.length && <button className="quiet" disabled={busy} onClick={() => setStarting({})}>指定版本和目标</button>}
           </div>}
         </div>
       </div>
       {starting && <form className="paper" onSubmit={e => { e.preventDefault(); void start() }}>
         <fieldset className="stack" disabled={busy}>
-          <h3>{active ? '确认暂停正在读的这一遍，并开始新一遍？' : '开始新的阅读'}</h3>
+          <h3>{starting.pauseId ? '确认暂停正在读的这一遍，并开始新一遍？' : '开始新的阅读'}</h3>
           {book.catalog_book_id && <Catalog token={token} catalogId={book.catalog_book_id} select={item => {
             setChoice(item)
             setLabel([item.publisher, item.year, item.isbn13].filter(Boolean).join(' · '))
@@ -136,8 +137,8 @@ function BookView({ token, id, edition, edit, back }: {
             <label>版本说明<input value={label} placeholder={choice?.isbn13 ?? '选填'} onChange={e => setLabel(e.target.value)} /></label>
             <label>本遍目标<input value={goal} placeholder={book.goal || '选填'} onChange={e => setGoal(e.target.value)} /></label>
           </div>
-          <div className="line"><button>{active ? '暂停并开始新一遍' : '确认开始'}</button>
-            <button type="button" className="quiet" onClick={() => setStarting(false)}>取消</button></div>
+          <div className="line"><button>{starting.pauseId ? '暂停并开始新一遍' : '确认开始'}</button>
+            <button type="button" className="quiet" onClick={() => setStarting(undefined)}>取消</button></div>
         </fieldset>
       </form>}
       {error && <small role="alert">{error}</small>}
@@ -151,7 +152,8 @@ function BookView({ token, id, edition, edit, back }: {
         <More feed={runs} />
       </div>
       {run.error && <small role="alert">{messageFor(run.error)}</small>}
-      {current && <Read key={current.reading_id} token={token} run={current} archived={book.archived} current={active} />}
+      {current && <Read key={current.reading_id} token={token} changes={changes}
+        run={current} archived={book.archived} current={active} />}
     </>}
   </div>
 }

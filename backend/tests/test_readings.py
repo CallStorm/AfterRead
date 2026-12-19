@@ -79,6 +79,8 @@ def test_reading_lifecycle(library):
     assert len(a.get(BOOKS + "?shelf=reading").json()["items"]) == 1
     paused = a.get(RUNS + rid).json()
     assert paused["state"] == "paused"
+    assert a.post(sessions, json=progress, headers=keyed(a)).status_code == 409
+    assert a.post(sessions, json=progress, headers=headers).json() == saved.json()
     resume = {"expected_revision": paused["revision"], "state": "reading"}
     assert a.post(RUNS + rid + "/state", json=resume, headers=keyed(a)).status_code == 409
     finish = {"expected_revision": second["revision"], "state": "finished"}

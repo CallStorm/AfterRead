@@ -11,6 +11,7 @@ from afterread.api.library import Input, Limit, Page, one, page
 from afterread.api.notes import Document
 from afterread.api.session import ReaderContext, RequestKey, SessionError
 from afterread.modules.knowledge.confirm import invalidate_drafts, lock_reader
+from afterread.modules.reading.visibility import require_history
 
 router = APIRouter()
 
@@ -52,14 +53,15 @@ class Archive(Input):
 
 
 VERSION = """
-    SELECT c.id AS card_id,c.archived_at IS NOT NULL AS archived,v.id AS version_id,
-        v.version_no,v.title,v.run_id AS reading_id,v.doc,v.topics,v.review_question,
+    SELECT to_jsonb(rs) AS schedule,c.id AS card_id,c.archived_at IS NOT NULL AS archived,v.id AS version_id,
+        v.version_no,v.plain_text,v.title,v.run_id AS reading_id,v.doc,v.topics,v.review_question,
         v.change_reason,v.confirmed_at,s.id AS source_id,
         ARRAY(SELECT l.basis_id FROM source_links l
               WHERE (l.reader_id,l.derived_id)=(s.reader_id,s.id)
               GROUP BY l.basis_id ORDER BY min(l.position),l.basis_id) AS source_ids
     FROM cards c JOIN card_versions v ON (v.reader_id,v.card_id)=(c.reader_id,c.id)
     JOIN sources s ON (s.reader_id,s.card_version_id)=(v.reader_id,v.id)
+    LEFT JOIN review_schedules rs ON (rs.reader_id,rs.card_id)=(c.reader_id,c.id)
     WHERE c.reader_id=%s AND c.deleted_at IS NULL AND v.purged_at IS NULL
         AND s.deleted_at IS NULL AND s.invalidated_at IS NULL
 """
@@ -68,7 +70,12 @@ CURRENT = """ AND v.version_no=(SELECT max(x.version_no) FROM card_versions x
 
 
 def as_card(row):
-    return Card(card_id=row["card_id"], archived=row["archived"], current=CardVersion(**row))
+    return Card(
+        card_id=row["card_id"],
+        archived=row["archived"],
+        schedule=row["schedule"],
+        current=CardVersion(**row),
+    )
 
 
 @router.get("/cards", operation_id="listCards", response_model_exclude_none=True)
@@ -122,6 +129,7 @@ def versions(
 ) -> Page[CardVersion]:
     conn, reader = context
     get_card(card_id, context)
+    require_history(conn, reader.account_id, card_id)
     return page(
         conn,
         request,
@@ -139,7 +147,13 @@ def versions(
     operation_id="getCardVersion",
     response_model_exclude_none=True,
 )
-def version(card_id: UUID, version_id: UUID, context: ReaderContext) -> CardVersion:
+def get_version(card_id: UUID, version_id: UUID, context: ReaderContext) -> CardVersion:
+    conn, reader = context
+    require_history(conn, reader.account_id, card_id)
+    return version(card_id, version_id, context)
+
+
+def version(card_id, version_id, context):
     conn, reader = context
     return one(
         conn,
@@ -173,6 +187,15 @@ def archive(card_id: UUID, body: Archive, context: ReaderContext, key: RequestKe
             WHERE reader_id=%s AND id=%s""",
             (body.archived, reader.account_id, card_id),
         )
+        if body.archived:
+            conn.execute(
+                """
+                UPDATE review_schedules SET state='paused',revision=gen_random_uuid(),
+                    updated_at=clock_timestamp()
+                WHERE reader_id=%s AND card_id=%s AND state='active'
+            """,
+                (reader.account_id, card_id),
+            )
         finish_request(conn, "archiveCard", key, card_id)
     return get_card(card_id, context)
 

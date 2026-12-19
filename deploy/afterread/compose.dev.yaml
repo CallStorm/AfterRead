@@ -6,7 +6,7 @@ x-runtime: &runtime
   depends_on:
     migrate:
       condition: service_completed_successfully
-  environment:
+  environment: &runtime-env
     AFTERREAD_DATABASE_URL: postgresql://afterread_app:${AFTERREAD_DEV_APP_PASSWORD:?}@postgres:5432/afterread_dev
     AFTERREAD_DISPATCH_MODE: transaction
 
@@ -58,12 +58,58 @@ services:
     environment:
       AFTERREAD_MIGRATION_URL: postgresql://afterread_migrate:${AFTERREAD_DEV_MIGRATE_PASSWORD:?}@postgres:5432/afterread_dev
 
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.17
+    networks: [storage]
+    volumes:
+      - storage-data:/data
+      - storage-keys:/keys
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        mkdir -p /etc/seaweedfs
+        printf '[master.volume_growth]\ncopy_1 = 1\n' > /etc/seaweedfs/master.toml
+        if [ ! -s /keys/s3.json ]; then
+            # -v prevents repeated bytes from being collapsed into a literal "*" and newline.
+            access=$$(hexdump -v -n 10 -e '1/1 "%02x"' /dev/urandom)
+            secret=$$(hexdump -v -n 32 -e '1/1 "%02x"' /dev/urandom)
+          printf '{"identities":[{"name":"afterread","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Read:afterread","Write:afterread","List:afterread"]}]}' "$$access" "$$secret" > /keys/new
+          chown 10001 /keys/new
+          mv /keys/new /keys/s3.json
+        fi
+        (
+          until wget -q -O /dev/null http://127.0.0.1:8888/buckets/afterread/; do
+            if nc -z 127.0.0.1 8888; then
+              echo 's3.bucket.create -name=afterread' | weed shell -master=127.0.0.1:9333 || true
+            fi
+            sleep 1
+          done
+        ) &
+        exec weed server -dir=/data -ip=127.0.0.1 -ip.bind=127.0.0.1 \
+          -master.telemetry=false -s3 -s3.ip.bind=0.0.0.0 -s3.config=/keys/s3.json \
+          -s3.iam=false -s3.port.iceberg=0 -s3.allowDeleteBucketNotEmpty=false
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8333 && wget -q -O /dev/null http://127.0.0.1:8888/buckets/afterread/"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
   worker:
     <<: *runtime
     command: ["python", "-m", "afterread.jobs.worker"]
 
   api:
     <<: *runtime
+    networks: [default, storage]
+    volumes:
+      - storage-keys:/keys:ro
+    environment:
+      <<: *runtime-env
+      AFTERREAD_S3_ENDPOINT: http://seaweedfs:8333
+      AFTERREAD_S3_CONFIG: /keys/s3.json
+      AFTERREAD_ASSET_MAX_BYTES: ${AFTERREAD_ASSET_MAX_BYTES:-16777216}
+      AFTERREAD_ASSET_MAX_PIXELS: ${AFTERREAD_ASSET_MAX_PIXELS:-40000000}
     ports:
       - "127.0.0.1:${AFTERREAD_DEV_API_PORT:-18000}:8000"
     healthcheck:
@@ -72,5 +118,11 @@ services:
       timeout: 5s
       retries: 10
 
+networks:
+  storage:
+    internal: true
+
 volumes:
   postgres-data:
+  storage-data:
+  storage-keys:

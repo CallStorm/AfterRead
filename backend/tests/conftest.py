@@ -37,6 +37,6 @@ def postgres(monkeypatch):
         monkeypatch.setenv("AFTERREAD_MIGRATION_URL", url("migrate"))
         monkeypatch.setenv("AFTERREAD_DISPATCH_MODE", "transaction")
         monkeypatch.delenv("ALEMBIC_CONFIG", raising=False)
-        yield
+        yield docker
     finally:
         docker("down", "--volumes")

@@ -5,7 +5,7 @@ import './uploads.css'
 type Asset = { asset_id: string; state: 'pending' | 'ready' | 'failed' | 'deleted' }
 type Row = {
   key: string; id?: string; file?: File; putKey?: string
-  state: 'saving' | 'ready' | 'failed'
+  state: 'saving' | 'ready' | 'failed' | 'cleanup'
   error?: string
 }
 
@@ -87,11 +87,13 @@ export function useUploads(token: string, kind: 'cover' | 'page', initial: strin
   async function remove(row: Row) {
     if (row.state === 'saving') return
     if (row.file && row.id) {
+      setRows(items => items.map(r => r.key === row.key ? { ...r, state: 'saving', error: '正在移除…' } : r))
       try {
         await api('/assets/' + row.id, { method: 'DELETE', key: row.key, token })
       } catch (err) {
         if (!(err instanceof ApiError && err.status === 404)) {
-          setRows(items => items.map(r => r.key === row.key ? { ...r, error: '未能移除，请重试。' } : r))
+          setRows(items => items.map(r => r.key === row.key
+            ? { ...r, state: 'cleanup', error: '未能完成清理，请再次移除。' } : r))
           return
         }
       }
@@ -105,7 +107,7 @@ export function useUploads(token: string, kind: 'cover' | 'page', initial: strin
 
   return {
     rows, add, remove, retry: upload, committed,
-    busy: rows.some(r => r.state === 'saving'), failed: rows.some(r => r.state === 'failed'),
+    busy: rows.some(r => r.state === 'saving'), failed: rows.some(r => r.state === 'failed' || r.state === 'cleanup'),
     ids: rows.flatMap(r => r.id && r.state === 'ready' ? [r.id] : []),
   }
 }

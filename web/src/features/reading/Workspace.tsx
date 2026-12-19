@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { JSONContent } from '@tiptap/core'
 import { DocumentView, NoteEditor } from '../../components/NoteEditor'
+import { Cards } from '../knowledge/Cards'
+import { DraftEditor } from '../knowledge/DraftEditor'
 import { messageFor } from '../../clients/http'
 import { More, useFeed, useItem, useWrite } from './data'
 import { useUploads } from './Uploads'
@@ -148,7 +150,8 @@ function History({ token, note }: { token: string; note: Note }) {
   </div>
 }
 
-function Entry({ token, note, edit, editing }: {
+function Entry({ token, note, edit, editing, collect }: {
+  collect: () => void
   token: string; note: Note; edit: (note: Note) => void; editing: boolean
 }) {
   const [panel, setPanel] = useState('')
@@ -169,6 +172,7 @@ function Entry({ token, note, edit, editing }: {
     </div>
     <Body note={note} />
     <div className="line note-actions">
+      <button className="quiet" onClick={collect}>整理为知识</button>
       <button className="quiet" disabled={busy || editing} onClick={() => edit(note)}>编辑</button>
       <button className="quiet" disabled={busy} onClick={() => write(path + '/think-later',
         { enabled: !note.think_later }, 'PUT')}>{note.think_later ? '取消稍后思考' : '标记稍后思考'}</button>
@@ -194,6 +198,8 @@ export function Workspace({ token, readingId, archived, active, onDraft }: Conte
   const [base, setBase] = useState<Note>()
   const [generation, reset] = useState(0)
   const [dirty, setDirty] = useState(false)
+  const [source, setSource] = useState('')
+  const [showCards, setShowCards] = useState(false)
   useEffect(() => {
     onDraft(dirty)
     return () => onDraft(false)
@@ -212,12 +218,17 @@ export function Workspace({ token, readingId, archived, active, onDraft }: Conte
         if (!value.think_later) setLater(false)
       }} />}
     <div className="line between">
-      <h3>本遍笔记</h3>
+      <div className="line">
+        <h3>本遍笔记</h3>
+        <button className="quiet" aria-expanded={showCards} onClick={() => setShowCards(!showCards)}>本遍知识</button>
+      </div>
       <label><input type="checkbox" checked={later} onChange={e => setLater(e.target.checked)} /> 只看稍后思考</label>
     </div>
+    {showCards && <Cards token={token} readingId={readingId} />}
+    {source && <DraftEditor token={token} sourceId={source} readingId={readingId} close={() => setSource('')} />}
     {feed.isSuccess && !feed.items.length && <small>{later ? '没有待思考的笔记。' : '这一遍还没有笔记。'}</small>}
     {feed.items.map(note => <Entry key={note.note_id} token={token} note={note}
-      editing={archived || Boolean(base) || dirty} edit={start} />)}
+      editing={archived || Boolean(base) || dirty} edit={start} collect={() => setSource(note.source_id)} />)}
     <More feed={feed} />
   </div>
 }

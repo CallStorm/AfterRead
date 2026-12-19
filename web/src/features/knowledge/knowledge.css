@@ -1,0 +1,30 @@
+.knowledge { padding-block: 20px; border-top: 1px solid #dfe4d9; }
+.knowledge nav { padding-bottom: 12px; border-bottom: 1px solid #dfe4d9; }
+.knowledge [aria-pressed=true], .journal button[aria-expanded=true] { color: #114f3c; background: #dfebdf; }
+.knowledge .point h3 { font-size: 22px; }
+.point { display: grid; gap: 10px; }
+.point .prose p { font-size: 17px; }
+.point .prose { overflow-wrap: anywhere; }
+.evidence blockquote, .conflict, .card-history {
+  margin: 0; padding: 14px 17px; background: #f4f5ec; border-radius: 10px;
+}
+.evidence blockquote { border-left: 3px solid #adbb9b; white-space: pre-wrap; }
+.evidence blockquote + blockquote { margin-top: 10px; }
+.evidence img { margin-top: 10px; max-width: 120px; max-height: 130px; border-radius: 6px; }
+.draft-dialog { background: #fffffd; width: min(760px, 94vw); color: #20352f; overflow-wrap: anywhere;
+  border: 1px solid #d3dbce; border-radius: 18px; padding: clamp(16px, 3vw, 34px);
+  max-height: 91svh; box-shadow: 0 20px 70px #1d3f3533; }
+.draft-dialog::backdrop { background: #142f2966; }
+.draft-dialog .notepad { margin-top: 6px; }
+.draft-dialog .notepad .prose { min-height: 115px; }
+.draft-dialog .notepad .prose > p:only-child:has(> br:only-child)::before { content: '用自己的话记下观点…'; }
+.draft-dialog :is(input, button) { accent-color: #155444; }
+.draft-dialog section { background: #f6f6f1; padding: 17px; border-radius: 12px; }
+.draft-dialog section:last-child { background: #eff5ed; }
+.draft-dialog section > small { margin-bottom: 10px; }
+.comparison { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media(max-width: 680px) {
+  .comparison { grid-template-columns: minmax(0, 1fr); }
+  .knowledge nav { gap: 3px; }
+  .knowledge nav .quiet { font-size: 14px; padding-inline: 5px; }
+}

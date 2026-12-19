@@ -14,10 +14,11 @@ import { BulletList, OrderedList, ListItem } from '@tiptap/extension-list'
 import { UndoRedo } from '@tiptap/extensions'
 
 type Props = {
+  label?: string
   initial?: JSONContent
   disabled: boolean
   change: (document: JSONContent, text: string) => void
-  uploads: UploadState
+  uploads?: UploadState
 }
 
 export function NoteEditor(props: Props) {
@@ -25,7 +26,7 @@ export function NoteEditor(props: Props) {
   actions.current = props
   function receive(files: File[], pos?: number, text?: string) {
     if (!files.length) return false
-    if (!editor || actions.current.disabled) return true
+    if (!editor || actions.current.disabled || !actions.current.uploads) return true
     if (text) editor.view.dispatch(editor.state.tr.insertText(text))
     const keys = actions.current.uploads.add(files)
     const nodes = keys.map(key => ({ type: 'image', attrs: { asset_id: key } }))
@@ -38,7 +39,7 @@ export function NoteEditor(props: Props) {
       Blockquote, BulletList, OrderedList, ListItem, UndoRedo, ImageBlock],
     content: props.initial,
     editorProps: {
-      attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': '笔记正文', class: 'prose' },
+      attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': props.label ?? '笔记正文', class: 'prose' },
       handlePaste(_, event) {
         return receive(Array.from(event.clipboardData?.files ?? []), undefined, event.clipboardData?.getData('text/plain'))
       },
@@ -53,9 +54,9 @@ export function NoteEditor(props: Props) {
 
   const uploads = props.uploads
   const keys = new Set(imageKeys(editor?.getJSON()))
-  const visible = uploads.rows.filter(row => keys.has(row.key))
+  const visible = uploads?.rows.filter(row => keys.has(row.key))
   useEffect(() => {
-    if (!editor) return
+    if (!editor || !uploads) return
     const transaction = editor.state.tr
     editor.state.doc.descendants((node, pos) => {
       if (node.type.name === 'image' && !uploads.rows.some(r => r.key === node.attrs.asset_id)) {
@@ -64,9 +65,9 @@ export function NoteEditor(props: Props) {
       }
     })
     if (transaction.docChanged) editor.view.dispatch(transaction.setMeta('addToHistory', false))
-  }, [editor, uploads.rows])
+  }, [editor, uploads?.rows])
 
-  return <Attachments.Provider value={uploads.rows}>
+  return <Attachments.Provider value={uploads?.rows ?? []}>
     <div className="notepad">
     <EditorContent editor={editor} />
     {editor && <details>
@@ -81,7 +82,7 @@ export function NoteEditor(props: Props) {
       </div>
     </details>}
     </div>
-    <Uploads uploads={{ ...uploads, rows: visible }} disabled={props.disabled} insert={files => receive(files)} />
+    {uploads && visible && <Uploads uploads={{ ...uploads, rows: visible }} disabled={props.disabled} insert={files => receive(files)} />}
   </Attachments.Provider>
 }
 

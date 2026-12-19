@@ -1550,6 +1550,7 @@ paths:
       - {$ref: '#/components/parameters/q_cursor'}
       - {$ref: '#/components/parameters/q_limit'}
       - {$ref: '#/components/parameters/q_reading_id'}
+      - {$ref: '#/components/parameters/q_archived'}
       responses:
         '200':
           description: 成功
@@ -2467,6 +2468,11 @@ components:
       name: limit
       in: query
       schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+    q_archived:
+      name: archived
+      in: query
+      description: 默认仅展示未归档卡片。传 true 时仅展示已归档卡片。
+      schema: {type: boolean, default: false}
     q_reading_id:
       name: reading_id
       in: query

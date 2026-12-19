@@ -7,6 +7,7 @@ import { BookForm, Catalog, type Book, type Edition } from './BookForm'
 import './shelf.css'
 
 const Workspace = lazy(() => import('../reading/Workspace').then(module => ({ default: module.Workspace })))
+const Cards = lazy(() => import('../knowledge/Cards').then(module => ({ default: module.Cards })))
 
 const filters = { all: '全部', reading: '在读', wanted: '想读', finished: '读完', paused: '暂停', archived: '已归档' }
 const states = { reading: '在读', paused: '暂停', finished: '已读完', stopped: '已结束' }
@@ -174,6 +175,7 @@ function fromHash() {
 }
 
 export function Shelf({ token }: { token: string }) {
+  const [knowledge, setKnowledge] = useState(false)
   const [filter, setFilter] = useState('all')
   const [id, setId] = useState(fromHash)
   const [editing, setEditing] = useState<Book | 'new'>()
@@ -202,10 +204,16 @@ export function Shelf({ token }: { token: string }) {
       saved={open} cancel={() => setEditing(undefined)} />
       : id ? <BookView key={id} id={id} token={token} edit={setEditing}
         edition={edition?.edition_id ? edition : undefined} back={() => open()} />
-      : <>
+      : knowledge ? <>
+        <button className="quiet" onClick={() => setKnowledge(false)}>返回书架</button>
+        <Suspense fallback={<small>正在打开知识库…</small>}><Cards token={token} /></Suspense>
+      </> : <>
         <div className="line between">
           <h2>我的书架</h2>
-          <button onClick={() => setEditing('new')}><span aria-hidden="true">＋</span>添加书籍</button>
+          <div className="line">
+            <button className="quiet" onClick={() => setKnowledge(true)}>知识库</button>
+            <button onClick={() => setEditing('new')}><span aria-hidden="true">＋</span>添加书籍</button>
+          </div>
         </div>
         <nav className="line filters" aria-label="书架分类">
           {Object.entries(filters).map(([key, name]) => <button key={key} className="quiet"

@@ -81,6 +81,15 @@ def test_answer_race(library):
     assert len(a.get(C).json()["items"]) == 1
     revision = check_interval(7, 1)
     assert len(a.get(history).json()["items"]) == 2
+    # One submitted answer must not reveal the card to a second open attempt.
+    first_open, second_open = start("self"), start("self")
+    assert answer(a, first_open).is_success
+    assert a.get(card).status_code == 409
+    assert a.get(first_open + "/comparison").status_code == 409
+    assert a.get(history).status_code == 409
+    assert a.post(second_open + "/hint?leave=true", headers=keyed(a)).is_success
+    assert a.get(first_open + "/comparison").is_success
+    assert len(a.get(history).json()["items"]) == 3
     source = S + results[0]["source_id"]
     assert a.get(source).json()["text"] == "我的判断"
     z = start("self")

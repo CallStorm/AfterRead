@@ -30,14 +30,11 @@ def safe_question(card):
     return question
 
 
-# A completed parallel attempt unlocks comparison even if another tab remains open.
+# Each independent attempt protects the card until it is answered or explicitly left.
 PROTECTED = """
     EXISTS (SELECT FROM review_attempts pending
         WHERE (pending.reader_id,pending.card_id)=(c.reader_id,c.id)
-          AND pending.answered_at IS NULL AND pending.left_at IS NULL
-          AND NOT EXISTS (SELECT FROM review_attempts done
-            WHERE (done.reader_id,done.card_id)=(pending.reader_id,pending.card_id)
-              AND done.answered_at>=pending.started_at))
+          AND pending.answered_at IS NULL AND pending.left_at IS NULL)
 """
 
 

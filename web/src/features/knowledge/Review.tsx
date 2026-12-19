@@ -154,6 +154,9 @@ function Review({ token, start, attempt, leave, clear }: {
 
 function Comparison({ id }: { id: string }) {
   const detail = useItem<Compared>('/attempts/' + id + '/comparison')
+  if (detail.error instanceof ApiError && detail.error.code === 'ANSWER_REQUIRED') {
+    return <small role="alert">这张卡还有未完成的温习。请先从书架继续作答或退出，再查看对照。</small>
+  }
   if (detail.error) return <small role="alert">{messageFor(detail.error)}</small>
   if (!detail.data) return <small>读取中…</small>
   const { version, version_available, current_changed } = detail.data

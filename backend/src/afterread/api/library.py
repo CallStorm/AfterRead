@@ -16,6 +16,7 @@ from afterread.adapters.postgres import finish_request
 from afterread.jobs.dispatch import schedule
 from afterread.api.assets import claim, find_asset
 from afterread.api.session import ReaderContext, RequestKey, SessionError, cookie
+from afterread.modules.knowledge.confirm import lock_reader
 from afterread.modules.reading.sources import has_references, revoke_asset, revoke_notes
 from afterread.modules.library.catalog import EDITION_SEARCH, isbn_query
 from afterread.modules.library.readings import allow_next_reading
@@ -272,6 +273,7 @@ def add_book(body: BookInput, context: ReaderContext, key: RequestKey) -> Book:
 @router.put("/books/{book_id}", operation_id="replaceBook", response_model_exclude_none=True)
 def replace_book(book_id: UUID, body: ReplaceBook, context: ReaderContext, key: RequestKey) -> Book:
     conn, reader = context
+    lock_reader(conn, reader.account_id)
     if claim(conn, "replaceBook", key, f"{book_id}:{body.model_dump_json()}"):
         return get_book(book_id, context)
     book = lock_book(context, book_id)
@@ -305,6 +307,7 @@ def replace_book(book_id: UUID, body: ReplaceBook, context: ReaderContext, key: 
 @router.delete("/books/{book_id}", operation_id="removeBook", status_code=204)
 def remove_book(book_id: UUID, context: ReaderContext, key: RequestKey):
     conn, reader = context
+    lock_reader(conn, reader.account_id)
     if claim(conn, "removeBook", key, str(book_id)):
         return
     book = lock_book(context, book_id)

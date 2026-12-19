@@ -1,4 +1,4 @@
-from afterread.modules.knowledge.confirm import invalidate_drafts, lock_reader
+from afterread.modules.knowledge.confirm import invalidate_drafts
 from afterread.jobs.dispatch import schedule
 
 
@@ -6,7 +6,6 @@ def revoke_notes(conn, reader_id, *, book_id=None, note_id=None):
     """Detach deleted roots from retrieval and invalidate downstream material."""
     if (book_id is None) == (note_id is None):
         raise ValueError("expected one removal scope")
-    lock_reader(conn, reader_id)
     scope = "n.id=%s" if note_id else "r.library_book_id=%s"
     attachments = conn.execute(
         f"""

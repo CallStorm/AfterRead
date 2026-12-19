@@ -109,6 +109,7 @@ def test_draft_sources(library):
     ids = [note["source_id"]]
     content = dict(NEW, source_ids=ids)
     for bad in (
+        dict(content, topics=None),
         dict(content, topics=["a", "a"]),
         dict(content, source_ids=ids * 2),
         dict(content, base_version_id=run),
@@ -161,9 +162,39 @@ def test_related_card(library):
     cursor = a.get(C + "?limit=1").json()["next_cursor"]
     assert a.get(C, params={"cursor": cursor, "archived": "true"}).status_code == 422
     assert a.get(C, params={"cursor": cursor}).json()["items"][0]["card_id"] == r["entity_id"]
+    revised = create(
+        a, dict(NEW, mode="revise", target_card_id=r["entity_id"], base_version_id=r["version_id"])
+    )
+    assert confirm(a, revised).json()["version_no"] == 2
+    assert a.get(S + other["source_id"]).json()["basis_ids"] == [r["source_id"]]
+    assert a.get(S + r["source_id"]).json()["entity_id"] == r["version_id"]
     assert a.delete(C + "/" + r["entity_id"], headers=keyed(a)).status_code == 204
     assert a.get(S + r["source_id"]).status_code == 404
     assert a.get(C + "/" + other["entity_id"]).json()["current"]["source_ids"] == [r["source_id"]]
     assert db.execute("SELECT count(*) FROM card_versions WHERE title IS NOT NULL").fetchone() == (
         1,
     )
+
+
+@pytest.mark.parametrize("library", [None], indirect=True)
+def test_revocation_locks_reader_before_request_key(library):
+    a, db = library
+    # Check the actual lock order in each transaction, without timing a deadlock.
+    db.execute("""
+        CREATE FUNCTION check_reader_lock() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            IF NOT EXISTS (SELECT FROM pg_locks WHERE pid=pg_backend_pid()
+                AND locktype='advisory' AND granted AND classid=301
+                AND objid=hashtext(NEW.reader_id::text)::oid) THEN
+                RAISE EXCEPTION 'Missing reader lock';
+            END IF;
+            RETURN NEW;
+        END $$;
+        CREATE TRIGGER check_lock BEFORE INSERT ON request_keys
+            FOR EACH ROW EXECUTE FUNCTION check_reader_lock();
+    """)
+    missing = "/00000000-0000-4000-8000-000000000001"
+    for collection in ("/api/v1/assets", "/api/v1/notes", BOOKS):
+        assert a.delete(collection + missing, headers=keyed(a)).status_code == 404
+    body = {"title": "书", "expected_revision": "1", "archived": False}
+    assert a.put(BOOKS + missing, json=body, headers=keyed(a)).status_code == 404

@@ -14,6 +14,7 @@ from afterread.adapters.s3 import (
 )
 from afterread.api.session import ReaderContext, RequestKey, SessionError, connect, cookie
 from afterread.modules.accounts.session import digest
+from afterread.modules.knowledge.confirm import lock_reader
 from afterread.modules.reading.sources import has_references, revoke_asset
 from afterread.modules.files.assets import FORMATS, max_bytes, decode, upload_action
 
@@ -173,6 +174,7 @@ def delete_asset(asset_id: UUID, request: Request, key: RequestKey):
         if not reader:
             raise SessionError(401, "SESSION_EXPIRED")
         reader_id = reader.account_id
+        lock_reader(conn, reader.account_id)
         claim(conn, "deleteAsset", key, f"/assets/{asset_id}")
         asset, obj = find_asset(conn, reader_id, asset_id, lock=True, allow_deleted=True)
         if asset.state != "deleted":

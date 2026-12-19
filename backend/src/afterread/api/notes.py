@@ -12,6 +12,7 @@ from afterread.api.assets import claim, find_asset
 from afterread.api.library import Input, Limit, Page, RUN, Text, one, page
 from afterread.api.session import ReaderContext, RequestKey, SessionError
 from afterread.modules.reading.notes import document_text, note_assets
+from afterread.modules.knowledge.confirm import lock_reader
 from afterread.modules.reading.sources import revoke_notes
 
 router = APIRouter()
@@ -279,6 +280,7 @@ def toggle(note_id: UUID, body: Flag, context: ReaderContext, key: RequestKey) -
 @router.delete("/notes/{note_id}", operation_id="deleteNote", status_code=204)
 def remove(note_id: UUID, context: ReaderContext, key: RequestKey):
     conn, reader = context
+    lock_reader(conn, reader.account_id)
     if not claim(conn, "deleteNote", key, str(note_id)):
         lock_note(context, note_id)
         revoke_notes(conn, reader.account_id, note_id=note_id)

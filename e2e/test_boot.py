@@ -5,10 +5,16 @@ def test_proxy_boundaries(workspace, page):
     base, _ = workspace
     for path in ("/health/live", "/docs", "/redoc", "/openapi.json", "/health/ready/debug"):
         assert page.request.get(base + path).status == 404
-    for path in ("/api/v1", "/api/v1/missing", "/api/v1/ai-runs/abc/stream"):
+    for path in ("/api/v1", "/api/v1/missing", "/api/v1/ai-runs/abc/stream/missing"):
         response = page.request.post(base + path)
         assert response.status == 404
         assert response.headers["content-type"] == "application/problem+json"
+    # The stream route is live. Origin and CSRF checks precede run lookup.
+    for run in ("abc", "00000000-0000-4000-8000-000000000001"):
+        response = page.request.post(f"{base}/api/v1/ai-runs/{run}/stream")
+        assert response.status == 403
+        assert response.headers["content-type"] == "application/problem+json"
+        assert response.json()["code"] == "CSRF_INVALID"
     assert page.request.get(base + "/health/ready").body() == b""
 
 

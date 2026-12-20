@@ -148,3 +148,17 @@ uv run --project backend --locked pytest e2e/test_companion.py -q
 ```
 
 进度检查使用笔记关联的阅读记录及可比较的百分比。自由文本位置没有自动换算为进度，不能据此保证完全防剧透。当前不自动加载历史消息作为模型输入。授权范围与后续外发必须在服务端重新核对。
+
+## M4.3 流式回答验收
+
+`ae7b17d` 新增启动和取消两个操作。迁移 `0402a` 位于 0402 与后续识图迁移之间，为过期运行增加清理函数和索引。运行有效期为 90 秒，正常生成时续期，后台每 30 秒检查一次。过期标记为 unknown，不能自动重发。
+
+应用通过 Pydantic AI 使用受信目录同源的 `/v1/chat/completions`，复用受限应用凭据。网关需要支持 OpenAI 兼容的流式聊天和工具调用。应用禁止自动重试和重定向，不依赖浏览器连接网关。管理员仍需保证网关目录中的接收方和别名路由一致。未使用真实供应商验证。
+
+以下后端检查 11 项、浏览器 1 项、Node 分帧测试 1 项通过。覆盖并发启动、撤权、迟到回答、待审草稿、两轮补查、网关拒绝、缺少结束事件和中文分块。浏览器测试经 Caddy 和容器内模拟网关。
+
+```powershell
+uv run --project backend --locked pytest backend/tests/test_stream.py backend/tests/test_contract.py backend/tests/integration/test_run_scope.py backend/tests/integration/test_job_restart.py -q
+uv run --project backend --locked pytest e2e/test_stream.py -q
+node --test web/tests/events.mjs
+```

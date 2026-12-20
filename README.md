@@ -4,7 +4,7 @@ AI 驱动的个人阅读与成长平台。个性化荐书、深度伴读、知�
 
 > 掩卷沉思，读有所获。
 
-**本机开发版已支持图文笔记、知识卡、合书温习、跨书实践和重读对照。** 按[本地启动说明](docs/local-development.md)运行服务，再[创建首位管理员](docs/accounts.md)。登录后可以[记录阅读进度、整理知识、温习和重读](docs/reading.md)。已支持[模型偏好](docs/local-development.md#模型偏好)，可以[准备讨论和管理授权](docs/reading.md#准备讨论和管理授权)，暂不启动推理。下图展示的是[离线原型](docs/prototype/阅读秘书.html)，使用模拟数据。
+**本机开发版已支持图文笔记、知识卡、合书温习、跨书实践和重读对照。** 按[本地启动说明](docs/local-development.md)运行服务，再[创建首位管理员](docs/accounts.md)。登录后可以[记录阅读进度、整理知识、温习和重读](docs/reading.md)。已支持[模型偏好](docs/local-development.md#模型偏好)，可以[准备讨论和管理授权](docs/reading.md#准备讨论和管理授权)。配置兼容网关后可接收流式回答。下图展示的是[离线原型](docs/prototype/阅读秘书.html)，使用模拟数据。
 
 首版分两台服务器部署。A 机运行 AfterRead 和阅读数据服务，B 机独立运行 LiteLLM Proxy。管理员在 LiteLLM 中配置供应商和模型，掩卷通过 API 调用，读者按用途选择可用模型。原型中的供应商管理页仅保留为早期设计示例。
 

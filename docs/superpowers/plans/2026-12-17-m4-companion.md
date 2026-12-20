@@ -148,7 +148,7 @@ git commit --only -m "feat: M4.2 会话、资料选择与单次授权" -- backen
 | `streamRun` | `POST /ai-runs/{ai_run_id}/stream` | 200 | 仅一次启动待执行运行，并接收 AG-UI 事件 |
 | `cancelRun` | `POST /ai-runs/{ai_run_id}/cancel` | 200 | 请求停止本次生成，拒绝迟到写回 |
 
-- [ ] **先写失败用例**　放入 `backend/tests/test_stream.py`。
+- [x] **先写失败用例**　放入 `backend/tests/test_stream.py`。
 
 ```python
 from checks.stream import resume_action
@@ -160,8 +160,8 @@ def test_resume_action():
     assert resume_action("unknown") == "verify"
 ```
 
-- [ ] 运行 `uv run --project backend pytest backend/tests/test_stream.py -q`。首次应因缺少 `resume_action` 或断言不满足而失败。若是依赖或数据源错误，先修复环境再重跑。
-- [ ] **实现最小规则**　放入 `backend/tests/checks/stream.py`。
+- [x] 运行 `uv run --project backend pytest backend/tests/test_stream.py -q`。首次应因缺少 `resume_action` 或断言不满足而失败。若是依赖或数据源错误，先修复环境再重跑。
+- [x] **实现最小规则**　放入 `backend/tests/checks/stream.py`。
 
 ```python
 def resume_action(state: str) -> str:
@@ -170,10 +170,10 @@ def resume_action(state: str) -> str:
             "cancelled": "stop"}[state]
 ```
 
-- [ ] 条件更新 pending 到 running 并设置执行有效期，更新成功的请求才能启动。Pydantic AI 限制两轮只读补查。FastAPI 适配层只下发 ReadingEvent 白名单。引用须核对原文，草稿仅在完成保存后发编号。运行心跳续期，过期后不重复启动。
-- [ ] PC 客户端用同源 POST + Fetch 解析 SSE，按空行分帧并跨块解码 UTF-8。切页或断线后只查询状态，恢复已存消息。主动停止调用 cancelRun。取消、过期和撤权阻止后续补查及迟到写回，可能已外发的异常标记 unknown。
-- [ ] **验证实际行为**　用两条连接抢同一运行，再切分中文字符、合并两帧、丢终止帧、停止后迟发。只会启动一次，草稿不自动确认，第三轮补查不发出。断线恢复不按字重复拼接。
-- [ ] 复跑 `uv run --project backend pytest backend/tests/test_stream.py -q`，预期全部通过。另跑 `uv run --project backend pytest e2e/test_stream.py -q`，确认集成用例通过。仅暂存本任务涉及的文件，核对差异后提交。
+- [x] 条件更新 pending 到 running 并设置执行有效期，更新成功的请求才能启动。Pydantic AI 限制两轮只读补查。FastAPI 适配层只下发 ReadingEvent 白名单。引用须核对原文，草稿仅在完成保存后发编号。运行心跳续期，过期后不重复启动。
+- [x] PC 客户端用同源 POST + Fetch 解析 SSE，按空行分帧并跨块解码 UTF-8。切页或断线后只查询状态，恢复已存消息。主动停止调用 cancelRun。取消、过期和撤权阻止后续补查及迟到写回，可能已外发的异常标记 unknown。
+- [x] **验证实际行为**　用两条连接抢同一运行，再切分中文字符、合并两帧、丢终止帧、停止后迟发。只会启动一次，草稿不自动确认，第三轮补查不发出。断线恢复不按字重复拼接。
+- [x] 复跑 `uv run --project backend pytest backend/tests/test_stream.py -q`，预期全部通过。另跑 `uv run --project backend pytest e2e/test_stream.py -q`，确认集成用例通过。仅暂存本任务涉及的文件，核对差异后提交。
 
 ```shell
 git add -- backend/tests/checks/stream.py backend/src/afterread/api/events.py backend/src/afterread/companion/agent.py backend/src/afterread/companion/tools.py backend/src/afterread/companion/citations.py backend/src/afterread/jobs/expire_runs.py web/src/clients/events.ts web/src/features/companion/Discussion.tsx e2e/test_stream.py backend/tests/test_stream.py

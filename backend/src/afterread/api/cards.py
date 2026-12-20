@@ -3,14 +3,16 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Request
+from psycopg.rows import dict_row
 from pydantic import BaseModel, StrictBool
 
 from afterread.adapters.postgres import finish_request
 from afterread.api.assets import claim
-from afterread.api.library import Input, Limit, Page, one, page
-from afterread.api.notes import Document
+from afterread.api.library import Input, Limit, Page, get_reading, one, page
+from afterread.api.notes import NOTE, Document
 from afterread.api.session import ReaderContext, RequestKey, SessionError
 from afterread.modules.knowledge.confirm import invalidate_drafts, lock_reader
+from afterread.modules.reading.comparison import PRIOR_RUNS, can_compare
 from afterread.modules.reading.visibility import PROTECTED, require_history
 
 router = APIRouter()
@@ -67,6 +69,68 @@ VERSION = """
 """
 CURRENT = """ AND v.version_no=(SELECT max(x.version_no) FROM card_versions x
     WHERE (x.reader_id,x.card_id)=(c.reader_id,c.id))"""
+
+
+class ComparisonInput(Input):
+    initial_note_version_id: UUID
+    card_id: UUID | None = None
+
+
+class Comparison(BaseModel):
+    current_source_id: UUID
+    previous_source_ids: list[UUID]
+    candidates: list[CardVersion]
+
+
+@router.post(
+    "/readings/{reading_id}/comparisons",
+    operation_id="compareReadings",
+    response_model_exclude_none=True,
+)
+def compare_readings(
+    reading_id: UUID, body: ComparisonInput, context: ReaderContext
+) -> Comparison:
+    conn, reader = context
+    owner = reader.account_id
+    lock_reader(conn, owner)
+    run = get_reading(reading_id, context)
+    prior = (owner, run["book_id"], run["run_no"])
+    with conn.cursor(row_factory=dict_row) as cur:
+        # NOTE already scopes the version to this reader and excludes revoked sources.
+        initial = cur.execute(
+            NOTE + " AND v.id=%s", (owner, body.initial_note_version_id)
+        ).fetchone()
+        if not initial or not can_compare(
+            str(reading_id), str(initial["reading_id"]), initial["kind"], own=True
+        ):
+            raise SessionError(409, "ANSWER_REQUIRED")
+        # Match any earlier version, but offer only the current base for revision.
+        candidates = cur.execute(
+            VERSION
+            + CURRENT
+            + f"""
+            AND c.archived_at IS NULL AND NOT {PROTECTED}
+            AND (%s::uuid IS NULL OR c.id=%s)
+            AND EXISTS (SELECT FROM card_versions past
+                WHERE (past.reader_id,past.card_id)=(c.reader_id,c.id)
+                AND past.purged_at IS NULL AND past.run_id IN ({PRIOR_RUNS}))
+            ORDER BY v.confirmed_at DESC,c.id
+            """,
+            (owner, body.card_id, body.card_id, *prior),
+        ).fetchall()
+        if body.card_id and not candidates:
+            require_history(conn, owner, body.card_id)
+            raise SessionError(404, "RESOURCE_UNAVAILABLE")
+        previous = cur.execute(
+            f"""SELECT source_id FROM ({NOTE}) AS history
+            WHERE reading_id IN ({PRIOR_RUNS}) ORDER BY created_at DESC,version_id""",
+            (owner, *prior),
+        ).fetchall()
+    return Comparison(
+        current_source_id=initial["source_id"],
+        previous_source_ids=[row["source_id"] for row in previous],
+        candidates=[CardVersion(**row) for row in candidates],
+    )
 
 
 def as_card(row):

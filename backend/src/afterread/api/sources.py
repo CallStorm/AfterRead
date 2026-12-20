@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -18,6 +19,10 @@ class Source(BaseModel):
     kind: Literal["note_version", "asset", "card_version", "attempt", "practice_event"]
     entity_id: UUID
     reading_id: UUID | None = None
+    note_id: UUID | None = None
+    card_id: UUID | None = None
+    version_no: int | None = None
+    created_at: datetime | None = None
     text: str | None = None
     location: str | None = None
     searchable: bool
@@ -34,6 +39,8 @@ class Visibility(Input):
 
 SOURCE = """
     SELECT s.id AS source_id, coalesce(r.card_id,k.card_id) AS review_card_id,
+        v.note_id,k.card_id,coalesce(v.version_no,k.version_no) AS version_no,
+        coalesce(v.created_at,k.confirmed_at) AS created_at,
         CASE WHEN s.event_id IS NOT NULL THEN 'practice_event'
         WHEN s.attempt_id IS NOT NULL THEN 'attempt'
         WHEN s.card_version_id IS NOT NULL THEN 'card_version'

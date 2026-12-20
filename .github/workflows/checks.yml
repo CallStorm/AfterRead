@@ -30,6 +30,7 @@ jobs:
         run: |
           npm --prefix web ci
           npm --prefix web run build
+          node --test web/tests/events.mjs
       - name: Check implemented operations and run PostgreSQL tests
         run: |
           uv sync --project backend --locked

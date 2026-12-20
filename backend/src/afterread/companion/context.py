@@ -126,6 +126,14 @@ def checked_inputs(context, run_id, *, before_send=False):
     )
     if run["state"] not in ("pending", "running"):
         raise SessionError(403, "GRANT_REVOKED")
+    if (
+        run["state"] == "running"
+        and not conn.execute(
+            "SELECT 1 FROM ai_runs WHERE reader_id=%s AND id=%s AND lease_expires_at>clock_timestamp()",
+            (owner, run_id),
+        ).fetchone()
+    ):
+        raise SessionError(409, "RUN_EXPIRED")
     choices = conn.execute(
         "SELECT source_id,choice FROM run_source_choices WHERE reader_id=%s AND ai_run_id=%s",
         (owner, run_id),
@@ -136,7 +144,9 @@ def checked_inputs(context, run_id, *, before_send=False):
         """
         SELECT i.source_id, g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at>clock_timestamp())
           AND g.binding_id=%s AND (g.only_run_id IS NULL OR g.only_run_id=i.ai_run_id)
-          AND i.delivery IN ('pending','responded'), m.ai_run_id=i.ai_run_id AND m.speaker='reader'
+          AND i.delivery IN ('pending','responded')
+          AND (i.step_no=1 OR (g.only_run_id IS NULL AND s.searchable)),
+          m.ai_run_id=i.ai_run_id AND m.speaker='reader',i.step_no
         FROM run_inputs i JOIN content_grants g ON (i.reader_id,i.source_id,i.grant_id)=(g.reader_id,g.source_id,g.id)
         JOIN sources s ON (s.reader_id,s.id)=(i.reader_id,i.source_id)
         LEFT JOIN messages m ON (s.reader_id,s.message_id)=(m.reader_id,m.id)
@@ -145,13 +155,20 @@ def checked_inputs(context, run_id, *, before_send=False):
         (run["binding_id"], owner, run_id),
     ).fetchall()
     if (
-        not any(question for _, _, question in entries)
-        or not all(ok for _, ok, _ in entries)
-        or {s for s, _, question in entries if not question} != selected
+        not any(question for _, _, question, _ in entries)
+        or not all(ok for _, ok, _, _ in entries)
+        or {s for s, _, question, step in entries if not question and step == 1}
+        != selected
     ):
         raise SessionError(403, "GRANT_REVOKED")
-    check_scope(context, run, run, selected, excluded)
-    result = {s: get_source(s, context)["text"] for s, _, _ in entries}
+    check_scope(
+        context,
+        run,
+        run,
+        selected | {s for s, _, _, step in entries if step > 1},
+        excluded,
+    )
+    result = {s: get_source(s, context)["text"] for s, _, _, _ in entries}
     if before_send or run["state"] == "running":
         verify(local_choice(conn, "chat"))
     return result

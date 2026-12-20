@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { JSONContent } from '@tiptap/core'
 import { ApiError, messageFor } from '../../clients/http'
-import { More, useFeed, useItem, useWrite } from '../reading/data'
+import { More, useFeed, useWrite } from '../reading/data'
+import { Discussion as Answer, useDiscussion } from './Discussion'
 import { directory, type Binding } from '../settings/ModelPreferences'
 import type { Card } from '../knowledge/Knowledge'
 import './discussion.css'
@@ -13,7 +14,6 @@ type Message = { message_id: string; speaker: string; state: string; body?: stri
 type Grant = { grant_id: string; source_id: string; binding_id: string; only_run_id?: string; revoked_at?: string; expires_at?: string }
 type Note = { source_id: string; version_no: number; doc?: JSONContent }
 type Comparison = { initial: string; previous: string[] }
-const states = { pending: '等待启动', running: '回答中', cancelled: '已取消', done: '已完成', failed: '失败', unknown: '结果未知' }
 
 function explain(error: unknown) {
   const text = error instanceof ApiError && error.code === 'MODEL_BINDING_CONFLICT'
@@ -26,10 +26,6 @@ function label(model: Binding) {
   return model.alias + ' · ' + model.recipient + ' · 第 ' + model.revision + ' 版'
 }
 
-function RunStatus({ id }: { id: string }) {
-  const run = useItem<{ state: keyof typeof states }>('/ai-runs/' + id)
-  return <small>{run.data ? states[run.data.state] : '正在核对状态'}</small>
-}
 
 function Permissions({ token, models }: { token: string; models: Binding[] }) {
   const grants = useFeed<Grant>('/grants')
@@ -56,7 +52,8 @@ function plain(node?: JSONContent): string {
   return node?.text ?? node?.content?.map(plain).join(' ') ?? ''
 }
 
-function Question({ token, readingId, thread, model, compare }: Scope & {
+function Question({ token, readingId, thread, model, compare, stream }: Scope & {
+  stream: ReturnType<typeof useDiscussion>
   thread: string; model: Binding; compare?: Comparison
 }) {
   const suffix = readingId ? '?reading_id=' + readingId : ''
@@ -78,8 +75,8 @@ function Question({ token, readingId, thread, model, compare }: Scope & {
   const selected = ids('selected')
   const excluded = ids('excluded')
   const missing = [...selected, ...excluded].some(id => !options.has(id))
-  async function prepare() {
-    const result = await write('/threads/' + thread + '/runs', {
+  async function prepare(send: boolean) {
+    const result = await write<{ ai_run_id: string }>('/threads/' + thread + '/runs', {
       binding_id: model.binding_id, scenario: compare ? 'compare' : 'discuss', question: question.trim(),
       consent: 'once', selected_source_ids: selected.length ? selected : undefined,
       exclude_source_ids: excluded.length ? excluded : undefined, initial_note_version_id: compare?.initial,
@@ -88,12 +85,13 @@ function Question({ token, readingId, thread, model, compare }: Scope & {
       setQuestion('')
       setChoices({})
       agree(false)
-      notify('问题已保存，尚未发送。')
+      if (send) void stream.start(result.value.ai_run_id)
+      else notify('问题已保存，尚未发送。')
     }
   }
   return <fieldset disabled={busy} className="stack">
     <strong>{label(model)}</strong>
-    <small>只准备文字，图片和未选中的历史不会随问题发送。{!readingId && '跨书材料需先在出处与权限中允许跨书使用。'}</small>
+    <small>只发送文字，不发送图片。另有持续授权的笔记可补查两轮。{!readingId && '跨书材料需先在出处与权限中允许跨书使用。'}</small>
     {[...options].map(([id, name]) => <div className="line between" key={id}>
       <a href={'#source/' + id} target="_blank" rel="noreferrer">{name}</a>
       <select aria-label={name} value={choices[id] ?? ''} onChange={e => {
@@ -109,8 +107,9 @@ function Question({ token, readingId, thread, model, compare }: Scope & {
     }} /></label>
     <label><input type="checkbox" checked={consent} onChange={e => agree(e.target.checked)} /> 仅授权本次问题和选中的文字（{selected.length} 项）</label>
     <div className="line">
-      <button disabled={!question.trim() || !consent || missing} onClick={prepare}>准备问题</button>
-      <small>当前版本只保存问题，不启动推理。</small>
+      <button disabled={!question.trim() || !consent || missing || !!stream.active} onClick={() => prepare(true)}>发送问题</button>
+      <button className="quiet" disabled={!question.trim() || !consent || missing} onClick={() => prepare(false)}>准备问题</button>
+      <small>只准备时暂不发送。</small>
     </div>
     {!!selected.length && <details>
       <summary>单独管理持续授权</summary>
@@ -126,20 +125,20 @@ function Question({ token, readingId, thread, model, compare }: Scope & {
 
 function Conversation({ token, readingId, thread, compare }: Scope & { thread: string; compare?: Comparison }) {
   const [grants, show] = useState(false)
+  const stream = useDiscussion(token)
   const feed = useFeed<Message>('/threads/' + thread + '/messages')
   const models = useQuery({ queryKey: ['study', '/models'], queryFn: directory, retry: false })
   const chat = models.data?.filter(item => item.purpose === 'chat') ?? []
   const model = chat.find(item => item.personal_override) ?? chat.find(item => item.system_default)
   return <>
-    {feed.items.map(m => <div key={m.message_id}>
-      <div className="line"><strong>{m.speaker === 'reader' ? '我' : '阅读秘书'}</strong>
-        {m.state !== 'complete' && <small>未完成</small>}
-        {m.ai_run_id && <RunStatus id={m.ai_run_id} />}</div>
+    {feed.items.filter(m => m.speaker === 'reader').map(m => <div key={m.message_id}>
+      <strong>我</strong>
       <div className="question-text">{m.body}</div>
+      {m.ai_run_id && <Answer id={m.ai_run_id} token={token} stream={stream} />}
     </div>)}
     <More feed={feed} />
     {models.isSuccess && model?.enabled
-      ? <Question key={model.binding_id} token={token} thread={thread} readingId={readingId} model={model} compare={compare} />
+      ? <Question key={model.binding_id} token={token} thread={thread} readingId={readingId} model={model} compare={compare} stream={stream} />
       : <small>请在「模型偏好」中确认可用的文字伴读接收方。</small>}
     <button className="quiet" aria-expanded={grants} onClick={() => show(!grants)}>管理授权</button>
     {grants && <Permissions token={token} models={models.data ?? []} />}

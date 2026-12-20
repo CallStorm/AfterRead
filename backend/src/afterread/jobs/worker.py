@@ -6,6 +6,7 @@ import sys
 import psycopg
 
 from afterread.jobs.dispatch import open_oban
+from afterread.jobs.expire_runs import expire_runs
 from afterread.settings import database_url
 
 
@@ -29,7 +30,7 @@ async def main() -> None:
         asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop.set)
 
     async with open_oban(consume=True):
-        await expire_uploads(stop)
+        await asyncio.gather(expire_uploads(stop), expire_runs(stop))
 
 
 if __name__ == "__main__":

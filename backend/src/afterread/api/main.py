@@ -6,6 +6,7 @@ from afterread.api.assets import router as assets_router
 from afterread.api.cards import router as cards_router
 from afterread.api.drafts import router as drafts_router
 from afterread.api.errors import install_handlers, problem_response
+from afterread.api.events import router as events_router
 from afterread.api.health import database_ready
 from afterread.api.jobs import router as jobs_router
 from afterread.api.library import router as library_router
@@ -30,6 +31,7 @@ def create_app() -> FastAPI:
     url = database_url()
     app.include_router(models_router, prefix="/api/v1", dependencies=[Depends(protect)])
     app.include_router(threads_router, prefix="/api/v1", dependencies=[Depends(protect)])
+    app.include_router(events_router, prefix="/api/v1", dependencies=[Depends(protect)])
     app.include_router(grants_router, prefix="/api/v1", dependencies=[Depends(protect)])
     app.include_router(practices_router, prefix="/api/v1", dependencies=[Depends(protect)])
     app.include_router(reviews_router, prefix="/api/v1", dependencies=[Depends(protect)])

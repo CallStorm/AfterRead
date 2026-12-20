@@ -92,7 +92,11 @@ class Run(BaseModel):
 
 
 THREAD = "SELECT id AS thread_id,scope,run_id AS reading_id,created_at FROM threads WHERE reader_id=%s"
-MESSAGE = """SELECT m.id AS message_id,m.thread_id,m.seq,m.speaker,m.state,m.created_at,m.body,m.ai_run_id,s.id AS source_id
+MESSAGE = """SELECT m.id AS message_id,m.thread_id,m.seq,m.speaker,m.state,m.created_at,m.body,m.ai_run_id,s.id AS source_id,
+    (SELECT jsonb_agg(jsonb_build_object('source_id',l.basis_id,'kind',l.locator->>'kind') ORDER BY l.position)
+     FROM source_links l JOIN sources b ON (b.reader_id,b.id)=(l.reader_id,l.basis_id)
+     WHERE (l.reader_id,l.derived_id)=(s.reader_id,s.id) AND l.relation='citation'
+       AND b.deleted_at IS NULL AND b.invalidated_at IS NULL) AS citations
     FROM messages m LEFT JOIN sources s ON (s.reader_id,s.message_id)=(m.reader_id,m.id)
     WHERE m.reader_id=%s AND m.purged_at IS NULL"""
 
@@ -172,6 +176,11 @@ def messages(
 def get_run(ai_run_id: UUID, context: ReaderContext) -> Run:
     conn, reader = context
     args = (reader.account_id, ai_run_id)
+    if conn.execute(
+        "SELECT 1 FROM ai_runs WHERE reader_id=%s AND id=%s AND state='running' AND lease_expires_at<=clock_timestamp()",
+        args,
+    ).fetchone():
+        conn.execute("SELECT expire_ai_runs()")
     result = one(
         conn,
         """SELECT r.id AS ai_run_id,r.thread_id,r.scenario,r.state,q.id AS question_message_id,

@@ -2,11 +2,13 @@
 from playwright.sync_api import expect
 
 from .test_readings import begin, button
-from .test_session import accounts, submit_login
+from . import test_session
+
+accounts = test_session.accounts
 
 
-def test_capture_retry(accounts, page):
-    begin(page, accounts, "随录")
+def capture_pair(accounts, page, title):
+    begin(page, accounts, title)
     puts = []
     external = []
 
@@ -56,6 +58,12 @@ def test_capture_retry(accounts, page):
     note = page.locator("article.note")
     expect(note).to_have_count(1)
     expect(note.get_by_text("第 2 版", exact=True)).to_be_visible()
+    return puts, external
+
+
+def test_capture_retry(accounts, page):
+    puts, external = capture_pair(accounts, page, "随录")
+    note = page.locator("article.note")
     button(page, "取消稍后思考").click()
     expect(button(page, "标记稍后思考")).to_be_visible()
     page.reload()
@@ -72,7 +80,7 @@ def test_capture_retry(accounts, page):
     other = page.context.browser.new_page()
     try:
         other.goto(accounts)
-        submit_login(other, "peach")
+        test_session.submit_login(other, "peach")
         expect(other.get_by_role("heading", name="我的书房")).to_be_visible()
         for src in sources:
             assert other.request.get(src).status == 404

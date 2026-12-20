@@ -7,6 +7,7 @@ import { Progress } from '../reading/Progress'
 import { BookForm, Catalog, type Book, type Edition } from './BookForm'
 import './shelf.css'
 
+const Evidence = lazy(() => import('../knowledge/Knowledge').then(module => ({ default: module.Evidence })))
 const BookProgress = lazy(() => import('../growth/BookProgress').then(module => ({ default: module.BookProgress })))
 const Growth = lazy(() => import('../growth/Practice').then(module => ({ default: module.Growth })))
 const Workspace = lazy(() => import('../reading/Workspace').then(module => ({ default: module.Workspace })))
@@ -28,8 +29,8 @@ function Cover({ book }: { book: Book }) {
       <span>{book.title}</span></span>
 }
 
-function Read({ token, run, archived, current, changes, onDraft, canLeave }: {
-  onDraft: (value: boolean) => void; canLeave: () => boolean
+function Read({ token, run, archived, current, changes, onDraft, onCompared, canLeave }: {
+  onCompared: () => void; onDraft: (value: boolean) => void; canLeave: () => boolean
   changes: ReturnType<typeof useWrite>
   token: string; run: Run; archived: boolean; current?: string
 }) {
@@ -59,7 +60,7 @@ function Read({ token, run, archived, current, changes, onDraft, canLeave }: {
     </div>
     <div className="reading-desk">
       <Suspense fallback={<small>正在打开笔记…</small>}>
-        <Workspace token={token} readingId={run.reading_id} archived={archived} active={active} onDraft={onDraft} />
+        <Workspace rereading={run.run_no > 1} onCompared={onCompared} token={token} readingId={run.reading_id} archived={archived} active={active} onDraft={onDraft} />
       </Suspense>
       <Progress token={token} readingId={run.reading_id} active={active} />
     </div>
@@ -74,6 +75,7 @@ function BookView({ token, id, edition, edit, back }: {
   const runs = useFeed<Run>(path + '/readings')
   const changes = useWrite(token)
   const { busy, error, write } = changes
+  const [compared, setCompared] = useState('')
   const [selected, setSelected] = useState('')
   const [draft, setDraft] = useState(false)
   const canLeave = () => !draft || window.confirm('还有未保存的笔记或图片，确定放弃并继续？')
@@ -141,7 +143,8 @@ function BookView({ token, id, edition, edit, back }: {
           </div>}
         </div>
       </div>
-      <Suspense fallback={null}><BookProgress token={token} bookId={id} /></Suspense>
+      {current && (current.run_no === 1 || compared === target) &&
+        <Suspense key={'progress-' + target} fallback={null}><BookProgress token={token} bookId={id} /></Suspense>}
       {starting && <form className="paper" onSubmit={e => { e.preventDefault(); void start() }}>
         <fieldset className="stack" disabled={busy}>
           <h3>{starting.pauseId ? '确认暂停正在读的这一遍，并开始新一遍？' : '开始新的阅读'}</h3>
@@ -160,7 +163,12 @@ function BookView({ token, id, edition, edit, back }: {
       {error && <small role="alert">{error}</small>}
       <div className="line">
         {runs.items.length > 1 && <label>切换遍次
-          <select value={target} onChange={e => canLeave() && setSelected(e.target.value)}>
+          <select value={target} onChange={e => {
+            if (canLeave()) {
+              setCompared('')
+              setSelected(e.target.value)
+            }
+          }}>
             {runs.items.map(item => <option key={item.reading_id} value={item.reading_id}>
               第 {item.run_no} 遍 · {states[item.state]}
             </option>)}
@@ -169,9 +177,13 @@ function BookView({ token, id, edition, edit, back }: {
       </div>
       {run.error && <small role="alert">{messageFor(run.error)}</small>}
       {current && <Read key={current.reading_id} token={token} changes={changes} onDraft={setDraft} canLeave={canLeave}
-        run={current} archived={book.archived} current={active} />}
+        onCompared={() => setCompared(current.reading_id)} run={current} archived={book.archived} current={active} />}
     </>}
   </div>
+}
+
+function sourceHash() {
+  return /^#source\/([a-f0-9-]{36})$/i.exec(location.hash)?.[1]
 }
 
 function fromHash() {
@@ -182,13 +194,15 @@ export function Shelf({ token }: { token: string }) {
   const [knowledge, setKnowledge] = useState(false)
   const [growth, setGrowth] = useState<string>()
   const [filter, setFilter] = useState('all')
+  const [source, setSource] = useState(sourceHash)
   const [id, setId] = useState(fromHash)
   const [editing, setEditing] = useState<Book | 'new'>()
   const [edition, setEdition] = useState<Edition>()
-  const books = useFeed<Book>('/books?shelf=' + filter, !id && !editing)
+  const books = useFeed<Book>('/books?shelf=' + filter, !source && !id && !editing)
   useEffect(() => {
     function navigate() {
       if (id !== fromHash()) setEdition(undefined)
+      setSource(sourceHash())
       setId(fromHash())
       setEditing(undefined)
     }
@@ -205,7 +219,10 @@ export function Shelf({ token }: { token: string }) {
   }
 
   return <section className="shelf" id="shelf" aria-label="我的书架">
-    {editing ? <BookForm token={token} book={editing === 'new' ? undefined : editing}
+    {source ? <article className="paper stack">
+      <a href="#shelf">返回书架</a><h2>原始版本</h2>
+      <Suspense fallback={null}><Evidence ids={[source]} /></Suspense>
+    </article> : editing ? <BookForm token={token} book={editing === 'new' ? undefined : editing}
       saved={open} cancel={() => setEditing(undefined)} />
       : id ? <BookView key={id} id={id} token={token} edit={setEditing}
         edition={edition?.edition_id ? edition : undefined} back={() => open()} />

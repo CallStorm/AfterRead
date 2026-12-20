@@ -3313,6 +3313,10 @@ components:
           enum: [note_version, message, card_version, attempt, practice_event, profile_version, asset, ocr_version, summary]
         entity_id: {type: string, format: uuid}
         reading_id: {type: string, format: uuid}
+        note_id: {type: string, format: uuid}
+        card_id: {type: string, format: uuid}
+        version_no: {type: integer, minimum: 1}
+        created_at: {type: string, format: date-time}
         text: {type: string, minLength: 1}
         location: {type: string, minLength: 1}
         searchable: {type: boolean}

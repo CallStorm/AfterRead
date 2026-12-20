@@ -26,6 +26,7 @@ export type Draft = {
   state: 'pending' | 'deferred' | 'accepted' | 'invalid' | 'rejected'
 }
 type Source = {
+  version_no?: number; created_at?: string
   kind: string; text?: string; location?: string; entity_id: string; basis_ids: string[]
 }
 
@@ -40,7 +41,11 @@ function SourceItem({ id, trail = [] }: { id: string; trail?: string[] }) {
   </a>
   const next = data.basis_ids.filter(key => key !== id && !trail.includes(key))
   return <blockquote>
-    <small>{data.kind === 'note_version' ? '笔记原文' : '历史观点'} {data.location}</small>
+    <small>{data.kind === 'note_version' ? '笔记原文' : '历史观点'} {data.location}
+      {data.version_no && <> · 第 {data.version_no} 版</>}
+      {data.created_at && <> · {new Date(data.created_at).toLocaleString('zh-CN')}</>}
+      {location.hash !== '#source/' + id && <> · <a href={'#source/' + id} target="_blank" rel="noreferrer">打开原始版本</a></>}
+    </small>
     {data.text && <div>{data.text}</div>}
     {!!next.length && data.kind !== 'note_version' &&
       <button type="button" className="quiet" aria-expanded={expanded}

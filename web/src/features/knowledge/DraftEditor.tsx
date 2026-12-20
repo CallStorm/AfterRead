@@ -7,6 +7,7 @@ import '../reading/workspace.css'
 import './knowledge.css'
 
 type Props = {
+  proposal?: JSONContent; onConfirmed?: (receipt: Receipt) => void
   token: string; readingId?: string; sourceId?: string; original?: Version; draft?: Draft; close: () => void
 }
 
@@ -14,7 +15,7 @@ function plain(doc?: JSONContent): string {
   return doc?.text ?? doc?.content?.map(plain).join('') ?? ''
 }
 
-export function DraftEditor({ token, readingId, sourceId, original, draft, close }: Props) {
+export function DraftEditor({ token, readingId, sourceId, original, draft, proposal, onConfirmed, close }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [initial] = useState({ draft, original })
   const [saved, setSaved] = useState(initial.draft)
@@ -26,7 +27,7 @@ export function DraftEditor({ token, readingId, sourceId, original, draft, close
   const [base, setBase] = useState(revision?.base_version_id ?? original?.version_id)
   const [separate, setSeparate] = useState(!target)
   const [title, setTitle] = useState(seed?.title ?? '')
-  const [doc, setDoc] = useState(seed?.doc)
+  const [doc, setDoc] = useState(proposal ?? seed?.doc)
   const [topics, setTopics] = useState(seed?.topics?.join('、') ?? '')
   const [question, setQuestion] = useState(seed?.review_question ?? '')
   const [reason, setReason] = useState(draft?.content?.change_reason ?? '')
@@ -39,6 +40,7 @@ export function DraftEditor({ token, readingId, sourceId, original, draft, close
   const stale = !separate && latest && base !== latest.version_id
   const [ids, setIds] = useState(() => sourceId ? [sourceId] : seed?.source_ids ?? [])
   const blocked = !separate && (!latest || !before.data || stale || current.data?.archived)
+  const [link, setLink] = useState(true)
   const related = draft?.content?.mode === 'create' ? draft.content.related_card_version_id : base
 
   useEffect(() => {
@@ -57,7 +59,7 @@ export function DraftEditor({ token, readingId, sourceId, original, draft, close
       kind: 'knowledge', title: title.trim(), doc, source_ids: ids,
       topics: [...new Set(topics.split(/[，,、]/).map(t => t.trim()).filter(Boolean))],
       review_question: question.trim() || undefined, change_reason: reason.trim() || undefined,
-      ...(separate ? { mode: 'create', related_card_version_id: related } :
+      ...(separate ? { mode: 'create', related_card_version_id: link ? related : undefined } :
         { mode: 'revise', target_card_id: target!, base_version_id: base! }),
     }
     const result = saved
@@ -75,7 +77,10 @@ export function DraftEditor({ token, readingId, sourceId, original, draft, close
     const result = await write<Receipt>('/drafts/' + saved.draft_id + '/confirm', {
       expected_revision: saved.revision, content: saved.content,
     })
-    if (result) setReceipt(result.value)
+    if (result) {
+      setReceipt(result.value)
+      onConfirmed?.(result.value)
+    }
     else if (target) await current.refetch()
   }
 
@@ -120,6 +125,8 @@ export function DraftEditor({ token, readingId, sourceId, original, draft, close
               <label><input type="radio" name="mode" checked={!separate} onChange={() => setSeparate(false)} /> 修订原卡</label>
               <label><input type="radio" name="mode" checked={separate} onChange={() => setSeparate(true)} /> 另建相关卡片</label>
             </div>}
+            {separate && related && <label><input type="checkbox" checked={link}
+              onChange={e => setLink(e.target.checked)} /> 保留与原卡的关联</label>}
             {ids.map(id => <div key={id}>
               <Evidence ids={[id]} />
               <button type="button" className="quiet" onClick={() => {

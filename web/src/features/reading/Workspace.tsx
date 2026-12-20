@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { JSONContent } from '@tiptap/core'
 import { DocumentView, NoteEditor } from '../../components/NoteEditor'
+import { useQueryClient } from '@tanstack/react-query'
+import { Compare } from './Compare'
 import { Cards } from '../knowledge/Cards'
 import { PlanButton } from '../growth/Practice'
 import { DraftEditor } from '../knowledge/DraftEditor'
@@ -151,7 +153,8 @@ function History({ token, note }: { token: string; note: Note }) {
   </div>
 }
 
-function Entry({ token, note, edit, editing, collect }: {
+function Entry({ token, note, edit, editing, collect, compare }: {
+  compare?: React.ReactNode
   collect: () => void
   token: string; note: Note; edit: (note: Note) => void; editing: boolean
 }) {
@@ -186,6 +189,7 @@ function Entry({ token, note, edit, editing, collect }: {
       }}>删除笔记</button>
     </div>
     {error && <small role="alert">{error}</small>}
+    {compare}
     {panel === 'history' && <History token={token} note={note} />}
     {panel === 'source' && (detail.data
       ? <Visibility key={detail.data.source_id} token={token} note={detail.data} />
@@ -193,7 +197,8 @@ function Entry({ token, note, edit, editing, collect }: {
   </article>
 }
 
-export function Workspace({ token, readingId, archived, active, onDraft }: Context & {
+export function Workspace({ token, readingId, archived, active, onDraft, rereading, onCompared }: Context & {
+  rereading: boolean; onCompared: () => void
   archived: boolean; active: boolean; onDraft: (value: boolean) => void
 }) {
   const [later, setLater] = useState(false)
@@ -201,6 +206,10 @@ export function Workspace({ token, readingId, archived, active, onDraft }: Conte
   const [generation, reset] = useState(0)
   const [dirty, setDirty] = useState(false)
   const [source, setSource] = useState('')
+  const cache = useQueryClient()
+  useEffect(() => {
+    if (rereading) cache.removeQueries({ queryKey: ['study'], type: 'inactive' })
+  }, [cache, rereading])
   const [showCards, setShowCards] = useState(false)
   useEffect(() => {
     onDraft(dirty)
@@ -226,10 +235,13 @@ export function Workspace({ token, readingId, archived, active, onDraft }: Conte
       </div>
       <label><input type="checkbox" checked={later} onChange={e => setLater(e.target.checked)} /> 只看稍后思考</label>
     </div>
+    {rereading && <small>先保存一条「独立判断」，再从该笔记主动对照上次阅读。</small>}
     {showCards && <Cards token={token} readingId={readingId} />}
     {source && <DraftEditor token={token} sourceId={source} readingId={readingId} close={() => setSource('')} />}
     {feed.isSuccess && !feed.items.length && <small>{later ? '没有待思考的笔记。' : '这一遍还没有笔记。'}</small>}
     {feed.items.map(note => <Entry key={note.note_id} token={token} note={note}
+      compare={rereading && note.kind === 'initial' && <Compare key={note.version_id} token={token}
+        readingId={readingId} versionId={note.version_id} proposal={note.doc} onCompared={onCompared} />}
       editing={archived || Boolean(base) || dirty} edit={start} collect={() => setSource(note.source_id)} />)}
     <More feed={feed} />
   </div>

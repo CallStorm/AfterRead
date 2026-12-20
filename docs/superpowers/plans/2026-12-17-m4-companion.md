@@ -196,7 +196,7 @@ git commit --only -m "feat: M4.3 AG-UI 事件、停止与断线恢复" -- backen
 | `listRecognitions` | `GET /assets/{asset_id}/recognitions` | 200 | 查看识别文字和人工校正版本 |
 | `correctRecognition` | `POST /assets/{asset_id}/corrections` | 201 | 保留原识别版本并追加手动校正 |
 
-- [ ] **先写失败用例**　放入 `backend/tests/test_recognition.py`。
+- [x] **先写失败用例**　放入 `backend/tests/test_recognition.py`。
 
 ```python
 from afterread.modules.files.recognition import allow_vision
@@ -208,8 +208,8 @@ def test_allow_vision():
     assert not allow_vision(True, "A", "A", "chat", True)
 ```
 
-- [ ] 运行 `uv run --project backend pytest backend/tests/test_recognition.py -q`。首次应因缺少 `allow_vision` 或断言不满足而失败。若是依赖或数据源错误，先修复环境再重跑。
-- [ ] **实现最小规则**　放入 `backend/src/afterread/modules/files/recognition.py`。
+- [x] 运行 `uv run --project backend pytest backend/tests/test_recognition.py -q`。首次应因缺少 `allow_vision` 或断言不满足而失败。若是依赖或数据源错误，先修复环境再重跑。
+- [x] **实现最小规则**　放入 `backend/src/afterread/modules/files/recognition.py`。
 
 ```python
 def allow_vision(ready: bool, asset_source: str, granted_source: str,
@@ -217,11 +217,11 @@ def allow_vision(ready: bool, asset_source: str, granted_source: str,
     return ready and active and purpose == "vision" and asset_source == granted_source
 ```
 
-- [ ] 在 `backend/migrations/versions/0403_ocr.py` 中按依赖顺序建表和索引。为私人表同步加入读者约束和行级策略。本次扩展的列与复合外键同事务生效。同时重建仅允许一个来源非空的检查和唯一索引。从空库和上一迁移各验证一次。
-- [ ] 引入 ocr_version_id 来源。读者只勾一张图时只授权该图、该用途和一次运行。事务内创建授权、运行和后台任务。Worker 再核对来源就绪、用途与权限，发送时只取选中的图片。
-- [ ] 识别文字、人工校正与本人的原话分开。校正校验基础版本后另存。模型调用结果不明时禁止自动补发，读者自行核实再授权。删除原图或撤权后拒绝迟到结果。
-- [ ] **验证实际行为**　上传三张图选 B 识别，模拟网关仅收到 B。网络超时后重启 Worker 无新增请求。人工纠错能回看旧版，同时校正的另一窗口收到冲突。
-- [ ] 复跑 `uv run --project backend pytest backend/tests/test_recognition.py -q`，预期全部通过。另跑 `uv run --project backend pytest e2e/test_ocr.py -q`，确认集成用例通过。仅暂存本任务涉及的文件，核对差异后提交。
+- [x] 在 `backend/migrations/versions/0403_ocr.py` 中按依赖顺序建表和索引。为私人表同步加入读者约束和行级策略。本次扩展的列与复合外键同事务生效。同时重建仅允许一个来源非空的检查和唯一索引。从空库和上一迁移各验证一次。
+- [x] 引入 ocr_version_id 来源。读者只勾一张图时只授权该图、该用途和一次运行。事务内创建授权、运行和后台任务。Worker 再核对来源就绪、用途与权限，发送时只取选中的图片。
+- [x] 识别文字、人工校正与本人的原话分开。校正校验基础版本后另存。模型调用结果不明时禁止自动补发，读者自行核实再授权。删除原图或撤权后拒绝迟到结果。
+- [x] **验证实际行为**　上传三张图选 B 识别，模拟网关仅收到 B。网络超时后重启 Worker 无新增请求。人工纠错能回看旧版，同时校正的另一窗口收到冲突。
+- [x] 复跑 `uv run --project backend pytest backend/tests/test_recognition.py -q`，预期全部通过。另跑 `uv run --project backend pytest e2e/test_ocr.py -q`，确认集成用例通过。仅暂存本任务涉及的文件，核对差异后提交。
 
 ```shell
 git add -- backend/src/afterread/modules/files/recognition.py backend/migrations/versions/0403_ocr.py backend/src/afterread/api/assets.py backend/src/afterread/jobs/recognize.py web/src/features/reading/Recognition.tsx e2e/test_ocr.py backend/tests/test_recognition.py

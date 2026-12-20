@@ -162,3 +162,14 @@ uv run --project backend --locked pytest backend/tests/test_stream.py backend/te
 uv run --project backend --locked pytest e2e/test_stream.py -q
 node --test web/tests/events.mjs
 ```
+
+## M4.4 图片识别验收
+
+`b4e267b` 新增迁移 `0403` 和 3 个操作。Worker 使用受信目录同源的 `/v1/chat/completions`，需要视觉用途及支持内联图片的网关。应用不自动选取同一条笔记内的其他图片。任务在发送前记录投递状态，结果不明时禁止自动补发。
+
+以下后端检查 8 项、浏览器 1 项通过。测试使用隔离 PostgreSQL、SeaweedFS、Oban Worker 和模拟视觉网关，覆盖空库和从 0402a 升级、三张图只发第二张、读者隔离、校正冲突、撤权和删除后迟到、断连后重投。浏览器验证接收图片摘要与第二张原图一致。未连接真实供应商，未评估识别准确率。
+
+```powershell
+uv run --project backend --locked pytest backend/tests/test_recognition.py backend/tests/integration/test_ocr_worker.py backend/tests/test_contract.py -q
+uv run --project backend --locked pytest e2e/test_ocr.py -q
+```

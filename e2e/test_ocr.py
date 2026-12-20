@@ -74,7 +74,9 @@ def test_ocr(accounts, workspace, page):
         element.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}))
         return hashes[1]
     }""")
-    expect(page.get_by_text("已上传", exact=True)).to_have_count(3)
+    uploads = page.locator(".uploads").get_by_role("status")
+    expect(uploads).to_have_count(3)
+    expect(uploads).to_have_text(["已上传"] * 3, timeout=30000)
     button(page, "保存笔记").click()
     note = page.locator("article.note")
     expect(note.locator("img")).to_have_count(3)

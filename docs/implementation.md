@@ -6,7 +6,7 @@ M0 与 M1 已完成本机验收。见[启动与测试](local-development.md)和[
 
 [阅读流程](product.md) · [技术架构](architecture.md) · [接口契约](api.md) · [资料关系](database.md) · [部署和恢复](deployment.md)
 
-**下次接续。** 先看 `git status -sb` 和 `git log -3 --oneline`，再从 [M4.1 网关用途与个人偏好](superpowers/plans/2026-12-17-m4-companion.md) 开始。当前迁移版本为 `0303`，已实现 69 个业务操作。私人数据使用事务内会话和行级安全，业务与后台任务在同一事务写入。原型数据不导入应用。
+**下次接续。** 先看 `git status -sb` 和 `git log -3 --oneline`，再从 [M4.2 会话、资料选择与单次授权](superpowers/plans/2026-12-17-m4-companion.md) 开始。当前迁移版本为 `0401`，已实现 74 个业务操作。私人数据使用事务内会话和行级安全，业务与后台任务在同一事务写入。原型数据不导入应用。
 
 ## 1. 交付顺序
 

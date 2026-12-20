@@ -112,3 +112,28 @@ M3.4（`f4e911a`、`ddb63fb`、`d502d52`）新增重读对照，累计 69 个业
 温习保护按已记录的卡片来源关系隐藏相关笔记的各个版本与图片来源。独立保存的相同文字或图片没有这种关联，仍可从读者自己的书架主动查找。重读时须主动对照才会加载过去的观点。刷新对照失败会清空旧结果。
 
 本机运行 uv run --project backend --locked pytest backend/tests -q，73 项通过。前端重新安装依赖后构建成功，接口和实施计划检查通过。本机开发库由 0302 升级至 0303，升级前后均有 1 个账号，就绪检查返回 200。
+
+## 模型偏好
+
+不配置网关也能保存书摘、整理知识和温习。展开书架下方的「模型偏好」，可查看文字伴读、图片识别、向量检索和结果重排各自的接收方与版本。「刷新目录」只重新读取应用已登记的记录。
+
+管理员先在独立的 LiteLLM 管理界面维护供应商。需要联调时，在开发栈的本机环境文件填入 `AFTERREAD_GATEWAY_CATALOG_URL`（受信目录的完整 HTTPS 地址）和 `AFTERREAD_GATEWAY_KEY`（应用受限凭据），再按上文启动命令更新容器。不要把凭据填在页面或提交到 Git。仅隔离测试回环地址支持 HTTP。
+
+应用用 Bearer 凭据发起 GET。目录必须提供可核验的元数据，例如
+
+```json
+{"data":[{"alias":"paper","purpose":"chat","recipient":"North","revision":1}]}
+```
+
+可用 `id` 代替 `alias`。用途取 `chat`、`vision`、`embedding` 或 `rerank`，仅嵌入模型还需正整数 `dimensions`。这是本项目与网关约定的扩展字段。仅有模型名的目录不能核验接收方，应用会拒绝登记。实际网关是否提供这些字段仍需单独联调。
+
+1. 管理员选择用途，填写已有别名和接收方，点「核验并登记」。检查返回的版本，点「启用」，再按需「设为系统默认」。
+2. 读者可以「选为我的偏好」或「恢复系统默认」。停用个人选择后不会自动转发给其他接收方。变更接收方要先停用旧绑定，再登记更高版本。切换向量模型要等索引重建功能交付。
+3. 本阶段只核验目录，未接入推理。选择偏好不会授权发送书摘。
+
+M4.1（`5c904e6`）新增迁移 `0401` 和 5 个操作。运行以下检查，后端 10 项、浏览器 1 项通过。覆盖空库、从 0303 升级、读者隔离、目录拒绝访问、接收方与维度变更、停用和恢复默认，以及网关故障后继续保存笔记。使用隔离模拟目录。
+
+```powershell
+uv run --project backend --locked pytest backend/tests/test_bindings.py backend/tests/integration/test_gateway.py backend/tests/test_contract.py -q
+uv run --project backend --locked pytest e2e/test_models.py -q
+```

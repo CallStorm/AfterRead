@@ -46,7 +46,7 @@
 | `setBindingStatus` | `PUT /admin/model-bindings/{binding_id}/status` | 200 | 管理员启停已核验映射 |
 | `setDefaultBinding` | `PUT /admin/model-defaults` | 200 | 管理员指定一个用途的系统默认绑定 |
 
-- [ ] **先写失败用例**　放入 `backend/tests/test_bindings.py`。
+- [x] **先写失败用例**　放入 `backend/tests/test_bindings.py`。
 
 ```python
 from afterread.modules.models.bindings import permitted_binding
@@ -59,8 +59,8 @@ def test_permitted_binding():
     assert not permitted_binding(known, known, False)
 ```
 
-- [ ] 运行 `uv run --project backend pytest backend/tests/test_bindings.py -q`。首次应因缺少 `permitted_binding` 或断言不满足而失败。若是依赖或数据源错误，先修复环境再重跑。
-- [ ] **实现最小规则**　放入 `backend/src/afterread/modules/models/bindings.py`。
+- [x] 运行 `uv run --project backend pytest backend/tests/test_bindings.py -q`。首次应因缺少 `permitted_binding` 或断言不满足而失败。若是依赖或数据源错误，先修复环境再重跑。
+- [x] **实现最小规则**　放入 `backend/src/afterread/modules/models/bindings.py`。
 
 ```python
 def permitted_binding(expected: tuple[str, str, int], resolved: tuple[str, str, int],
@@ -68,11 +68,11 @@ def permitted_binding(expected: tuple[str, str, int], resolved: tuple[str, str, 
     return enabled and expected == resolved
 ```
 
-- [ ] 在 `backend/migrations/versions/0401_bindings.py` 中按依赖顺序建表和索引。为私人表同步加入读者约束和行级策略。从空库和上一迁移各验证一次。
-- [ ] 以模拟网关覆盖模型目录、文字、视觉、嵌入和可选重排。管理员核验别名、能力、实际接收方及版本后才可启用。每用途分别设默认值，浏览器仅能访问 A 机，密钥不经前端。
-- [ ] 选择模型时核对读者偏好和获准用途。已选绑定停用或接收方改变时中止并重新授权，禁止静默转交。嵌入模型切换要等 M5 的索引重建。B 机配置仍在 LiteLLM 界面完成。
-- [ ] **验证实际行为**　模拟网关拒绝访问、同别名换接收方、维度变化及错误用途。没有越权外发、没有直连供应商、没有影响已保存的书摘。
-- [ ] 复跑 `uv run --project backend pytest backend/tests/test_bindings.py -q`，预期全部通过。仅暂存本任务涉及的文件，核对差异后提交。
+- [x] 在 `backend/migrations/versions/0401_bindings.py` 中按依赖顺序建表和索引。为私人表同步加入读者约束和行级策略。从空库和上一迁移各验证一次。
+- [x] 以模拟网关覆盖模型目录、文字、视觉、嵌入和可选重排。管理员核验别名、能力、实际接收方及版本后才可启用。每用途分别设默认值，浏览器仅能访问 A 机，密钥不经前端。
+- [x] 选择模型时核对读者偏好和获准用途。已选绑定停用或接收方改变时中止并重新授权，禁止静默转交。嵌入模型切换要等 M5 的索引重建。B 机配置仍在 LiteLLM 界面完成。
+- [x] **验证实际行为**　模拟网关拒绝访问、同别名换接收方、维度变化及错误用途。没有越权外发、没有直连供应商、没有影响已保存的书摘。
+- [x] 复跑 `uv run --project backend pytest backend/tests/test_bindings.py -q`，预期全部通过。仅暂存本任务涉及的文件，核对差异后提交。
 
 ```shell
 git add -- backend/src/afterread/modules/models/bindings.py backend/migrations/versions/0401_bindings.py backend/src/afterread/adapters/litellm.py backend/src/afterread/api/models.py web/src/features/settings/ModelPreferences.tsx backend/tests/integration/test_gateway.py backend/tests/test_bindings.py

@@ -58,7 +58,7 @@ def has_references(conn, reader_id, asset_id, source_id) -> bool:
             SELECT FROM source_links l JOIN sources d
                 ON (d.reader_id,d.id)=(l.reader_id,l.derived_id)
             WHERE l.reader_id=%s AND l.basis_id=%s
-                AND d.deleted_at IS NULL AND d.invalidated_at IS NULL)
+                AND d.ocr_version_id IS NULL AND d.deleted_at IS NULL AND d.invalidated_at IS NULL)
         OR EXISTS (SELECT FROM library_books WHERE reader_id=%s AND cover_id=%s AND deleted_at IS NULL)
     """,
         (reader_id, source_id, reader_id, asset_id),
@@ -66,6 +66,17 @@ def has_references(conn, reader_id, asset_id, source_id) -> bool:
 
 
 def revoke_asset(conn, reader_id, asset_id):
+    conn.execute("""UPDATE ai_runs r SET state='cancelled',finished_at=now(),lease_expires_at=NULL
+        FROM jobs j JOIN sources s ON (j.reader_id,j.source_id)=(s.reader_id,s.id)
+        WHERE (r.reader_id,r.id)=(j.reader_id,j.ai_run_id) AND s.reader_id=%s AND s.asset_id=%s
+        AND j.kind='recognition' AND r.state IN ('pending','running')""",(reader_id,asset_id))
+    conn.execute("""UPDATE content_grants g SET revoked_at=now() FROM sources s
+        WHERE (g.reader_id,g.source_id)=(s.reader_id,s.id) AND s.reader_id=%s AND s.asset_id=%s
+        AND g.revoked_at IS NULL""",(reader_id,asset_id))
+    conn.execute("""WITH removed AS (UPDATE ocr_versions SET body=NULL,purged_at=now()
+        WHERE reader_id=%s AND asset_id=%s RETURNING reader_id,id)
+        UPDATE sources s SET deleted_at=now(),invalidated_at=now(),auth_epoch=auth_epoch+1
+        FROM removed o WHERE (s.reader_id,s.ocr_version_id)=(o.reader_id,o.id)""",(reader_id,asset_id))
     conn.execute(
         """
         UPDATE assets SET state='deleted',deleted_at=now()

@@ -52,7 +52,7 @@ class ProcessMarker:
             )
 
 
-def run_worker_until_completed(observer, job_id):
+def run_worker_until_completed(observer, job_id, *, attempt=1):
     # A separate interpreter must find the test worker by its module name.
     with subprocess.Popen(
         [sys.executable, "-m", "afterread.jobs.worker"], cwd=Path(__file__).parent
@@ -64,7 +64,7 @@ def run_worker_until_completed(observer, job_id):
                 row = observer.execute(
                     "SELECT state, attempt FROM oban.oban_jobs WHERE id = %s", (job_id,)
                 ).fetchone()
-                if row == ("completed", 1):
+                if row == ("completed", attempt):
                     return
                 time.sleep(0.1)
             pytest.fail(f"Worker did not complete job {job_id}: {row}")

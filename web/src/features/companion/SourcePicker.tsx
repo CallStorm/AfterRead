@@ -11,7 +11,7 @@ import './discussion.css'
 type Scope = { token: string; readingId?: string }
 type Thread = { thread_id: string; scope: 'run' | 'library'; created_at: string }
 type Message = { message_id: string; speaker: string; state: string; body?: string; ai_run_id?: string }
-type Grant = { grant_id: string; source_id: string; binding_id: string; only_run_id?: string; revoked_at?: string; expires_at?: string }
+type Grant = { grant_id: string; source_id: string; binding_id: string; granted_at: string; only_run_id?: string; revoked_at?: string; expires_at?: string }
 type Note = { source_id: string; version_no: number; doc?: JSONContent }
 type Comparison = { initial: string; previous: string[] }
 
@@ -27,20 +27,25 @@ function label(model: Binding) {
 }
 
 
-function Permissions({ token, models }: { token: string; models: Binding[] }) {
-  const grants = useFeed<Grant>('/grants')
+export function Permissions({ token, models, sourceId }: { token: string; models: Binding[]; sourceId?: string }) {
+  const grants = useFeed<Grant>('/grants' + (sourceId ? '?source_id=' + sourceId : ''))
   const { write, error, busy } = useWrite(token, explain)
   return <div className="stack">
-    <strong>书房全部授权</strong>
-    <small>撤回单次授权会取消对应的待执行问题，保留原文。</small>
+    <strong>{sourceId ? '这张图的授权记录' : '书房全部授权'}</strong>
+    <small>撤回会取消相应任务并清除派生结果。原图与笔记原文会保留。</small>
     {grants.items.map(g => {
       const model = models.find(m => m.binding_id === g.binding_id)
       return <div className="line between" key={g.grant_id}>
         <div><a href={'#source/' + g.source_id} target="_blank" rel="noreferrer">查看原始版本</a>
-          <small> · {g.only_run_id ? '仅本次' : '持续授权'} · {model ? label(model) : '绑定不可用'}</small></div>
+          <small> · {g.only_run_id ? '仅本次' : '持续授权'} · {model ? label(model) : '绑定不可用'}
+            {' · ' + new Date(g.granted_at).toLocaleString('zh-CN')}</small></div>
         {g.revoked_at ? <small>已撤回</small> : g.expires_at && Date.parse(g.expires_at) <= Date.now()
           ? <small>已过期</small> : <button disabled={busy} className="quiet"
-            onClick={() => write('/grants/' + g.grant_id, undefined, 'DELETE')}>撤回授权</button>}
+            onClick={() => {
+              if (g.only_run_id && (sourceId || !model || model.purpose === 'vision') &&
+                  !window.confirm('撤回后将清除本次识别文字和基于它的校正版本，原图保留。确认撤回？')) return
+              void write('/grants/' + g.grant_id, undefined, 'DELETE')
+            }}>撤回授权</button>}
       </div>
     })}
     <More feed={grants} />

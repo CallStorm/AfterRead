@@ -32,16 +32,17 @@ async def enqueue(oban: Oban, conn: AsyncConnection, job: Job) -> Job:
     return await oban.enqueue(job, conn=conn)
 
 
-def deliver(conn, reader_id, job_id, version):
+def deliver(conn, reader_id, job_id, version, *, recognition=False):
     # The API uses synchronous psycopg. Insert the Oban job on that exact
     # connection, never on an independent async pool transaction.
     from psycopg.pq import TransactionStatus
     from psycopg.types.json import Jsonb
     from afterread.jobs.thumbnails import ImageBatch
+    from afterread.jobs.recognize import Recognize
 
     if conn.info.transaction_status != TransactionStatus.INTRANS:
         raise ValueError("Enqueue requires an active business transaction")
-    job = ImageBatch.new(
+    job = (Recognize if recognition else ImageBatch).new(
         {"reader_id": str(reader_id), "job_id": str(job_id), "version": version}
     )
     conn.execute(

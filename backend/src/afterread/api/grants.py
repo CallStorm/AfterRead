@@ -11,7 +11,7 @@ from afterread.api.library import Input, Limit, Page, one, page
 from afterread.api.models import binding
 from afterread.api.session import ReaderContext, RequestKey, SessionError
 from afterread.api.sources import get_source
-from afterread.modules.knowledge.confirm import lock_reader
+from afterread.modules.knowledge.confirm import invalidate_drafts, lock_reader
 
 router = APIRouter()
 
@@ -119,7 +119,9 @@ def revoke(grant_id: UUID, context: ReaderContext, key: RequestKey):
         for row in conn.execute(
             """
         WITH RECURSIVE edges(is_run,node,to_run,target) AS (
-            SELECT true,m.ai_run_id,false,s.id FROM messages m JOIN sources s
+            SELECT true,v.ai_run_id,false,s.id FROM ocr_versions v JOIN sources s
+              ON (s.reader_id,s.ocr_version_id)=(v.reader_id,v.id) WHERE v.reader_id=current_reader()
+            UNION ALL SELECT true,m.ai_run_id,false,s.id FROM messages m JOIN sources s
               ON (s.reader_id,s.message_id)=(m.reader_id,m.id)
               WHERE m.reader_id=%s AND m.speaker='assistant'
             UNION ALL SELECT false,basis_id,false,derived_id FROM source_links WHERE reader_id=%s
@@ -134,6 +136,10 @@ def revoke(grant_id: UUID, context: ReaderContext, key: RequestKey):
     ]
     if runs:
         args = (owner, runs)
+        conn.execute("""WITH removed AS (UPDATE ocr_versions SET body=NULL,purged_at=now()
+            WHERE reader_id=%s AND ai_run_id=ANY(%s) AND purged_at IS NULL RETURNING reader_id,id)
+            UPDATE sources s SET invalidated_at=now(),auth_epoch=auth_epoch+1
+            FROM removed v WHERE (s.reader_id,s.ocr_version_id)=(v.reader_id,v.id)""",args)
         conn.execute(
             """UPDATE ai_runs SET state='cancelled',finished_at=now() WHERE reader_id=%s AND id=ANY(%s)
             AND state IN ('pending','running')""",
@@ -161,4 +167,5 @@ def revoke(grant_id: UUID, context: ReaderContext, key: RequestKey):
             FROM removed m WHERE (s.reader_id,s.message_id)=(m.reader_id,m.id)""",
             args,
         )
+        invalidate_drafts(conn, owner)
     finish_request(conn, "revokeGrant", key, grant_id)

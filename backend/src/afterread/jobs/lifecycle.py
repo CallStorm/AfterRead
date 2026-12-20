@@ -6,6 +6,8 @@ def retry_local(state: str, external: bool, attempts: int, limit: int) -> bool:
 
 
 def actions(state, attempts, kind):
+    if kind == "recognition":
+        return ["cancel"] if state in ("queued", "running") else []
     if state in ("queued", "running"):
         return ["pause", "cancel"]
     if state == "paused":

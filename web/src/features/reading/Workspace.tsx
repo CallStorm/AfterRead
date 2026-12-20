@@ -3,6 +3,7 @@ import type { JSONContent } from '@tiptap/core'
 import { DocumentView, NoteEditor } from '../../components/NoteEditor'
 import { useQueryClient } from '@tanstack/react-query'
 import { Compare } from './Compare'
+import { Recognition } from './Recognition'
 import Discussion from '../companion/SourcePicker'
 import { Cards } from '../knowledge/Cards'
 import { PlanButton } from '../growth/Practice'
@@ -177,6 +178,8 @@ function Entry({ token, note, edit, editing, collect, compare }: {
     </div>
     <Body note={note} />
     <div className="line note-actions">
+      {!!note.asset_ids?.length && <button className="quiet" aria-expanded={panel === 'recognition'}
+        onClick={() => toggle('recognition')}>识别图片</button>}
       <button className="quiet" onClick={collect}>整理为知识</button>
       <PlanButton token={token} source={note.source_id} />
       <button className="quiet" disabled={busy || editing} onClick={() => edit(note)}>编辑</button>
@@ -191,6 +194,7 @@ function Entry({ token, note, edit, editing, collect, compare }: {
     </div>
     {error && <small role="alert">{error}</small>}
     {compare}
+    {panel === 'recognition' && note.asset_ids && <Recognition key={note.version_id} ids={note.asset_ids} token={token} />}
     {panel === 'history' && <History token={token} note={note} />}
     {panel === 'source' && (detail.data
       ? <Visibility key={detail.data.source_id} token={token} note={detail.data} />

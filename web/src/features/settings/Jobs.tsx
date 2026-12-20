@@ -64,6 +64,9 @@ function Row({ job, token, updated }: { job: Job; token: string; updated: number
       <small>已处理 {amount}　任务编号 {job.job_id.slice(0, 8)}</small>
       {state === 'pausing' && <small>当前批次处理完毕后暂停。</small>}
       {state === 'done' && current.kind === 'thumbnail' && <small>可在原记录中查看图片。</small>}
+      {state === 'done' && current.kind === 'recognition' && (current.result_source_id
+        ? <a href={'#source/' + current.result_source_id} target="_blank" rel="noreferrer">查看识别文字</a>
+        : <small>本次识别文字已失效。</small>)}
       {state === 'done' && current.kind === 'cleanup' && <small>已清理失效的图片文件。</small>}
       {detail.error && <small role="alert">{messageFor(detail.error, '任务详情暂时不可用。')}</small>}
     </div>}

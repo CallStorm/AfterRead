@@ -99,7 +99,7 @@ git commit --only -m "feat: M4.1 网关用途与个人偏好" -- backend/src/aft
 | `grantSources` | `POST /grants` | 201 | 明确授权具体版本给指定用途和接收方 |
 | `revokeGrant` | `DELETE /grants/{grant_id}` | 204 | 撤回该项模型使用授权，保留本人原文 |
 
-- [ ] **先写失败用例**　放入 `backend/tests/test_scope.py`。
+- [x] **先写失败用例**　放入 `backend/tests/test_scope.py`。
 
 ```python
 from afterread.modules.conversations.scope import selected_sources
@@ -115,8 +115,8 @@ def test_selected_sources():
         raise AssertionError("同一来源不能既选中又排除")
 ```
 
-- [ ] 运行 `uv run --project backend pytest backend/tests/test_scope.py -q`。首次应因缺少 `selected_sources` 或断言不满足而失败。若是依赖或数据源错误，先修复环境再重跑。
-- [ ] **实现最小规则**　放入 `backend/src/afterread/modules/conversations/scope.py`。
+- [x] 运行 `uv run --project backend pytest backend/tests/test_scope.py -q`。首次应因缺少 `selected_sources` 或断言不满足而失败。若是依赖或数据源错误，先修复环境再重跑。
+- [x] **实现最小规则**　放入 `backend/src/afterread/modules/conversations/scope.py`。
 
 ```python
 def selected_sources(chosen: set[str], excluded: set[str], allowed: set[str]) -> set[str]:
@@ -125,11 +125,11 @@ def selected_sources(chosen: set[str], excluded: set[str], allowed: set[str]) ->
     return chosen - excluded
 ```
 
-- [ ] 在 `backend/migrations/versions/0402_runs.py` 中按依赖顺序建表和索引。为私人表同步加入读者约束和行级策略。本次扩展的列与复合外键同事务生效。同时重建仅允许一个来源非空的检查和唯一索引。从空库和上一迁移各验证一次。
-- [ ] 为 sources 添加 message_id，给 drafts 和 jobs 添加 ai_run_id 与复合外键。按任务或本人书房建立讨论，保存原话、用途和模板修订、本次选中和排除来源。确认后创建仅本次适用的授权，未启动时不得发起推理。
-- [ ] 把阅读进度、防剧透、归属、排除、授权、作用域和接收方交集用于上下文准备。排除项沿出处反查派生副本。每步记录材料与投递状态，发送前和写回前重新核对。撤回授权立即失效，清除受影响派生物。
-- [ ] **验证实际行为**　准备同一问题两次返回同一运行编号且网关请求为零。排除与选中相交时拒绝。切换读者、撤权、使用未作答温习记录或上遍的判断均不能越过限制。
-- [ ] 复跑 `uv run --project backend pytest backend/tests/test_scope.py -q`，预期全部通过。仅暂存本任务涉及的文件，核对差异后提交。
+- [x] 在 `backend/migrations/versions/0402_runs.py` 中按依赖顺序建表和索引。为私人表同步加入读者约束和行级策略。本次扩展的列与复合外键同事务生效。同时重建仅允许一个来源非空的检查和唯一索引。从空库和上一迁移各验证一次。
+- [x] 为 sources 添加 message_id，给 drafts 和 jobs 添加 ai_run_id 与复合外键。按任务或本人书房建立讨论，保存原话、用途和模板修订、本次选中和排除来源。确认后创建仅本次适用的授权，未启动时不得发起推理。
+- [x] 把阅读进度、防剧透、归属、排除、授权、作用域和接收方交集用于上下文准备。排除项沿出处反查派生副本。每步记录材料与投递状态，发送前和写回前重新核对。撤回授权立即失效，清除受影响派生物。
+- [x] **验证实际行为**　准备同一问题两次返回同一运行编号且网关请求为零。排除与选中相交时拒绝。切换读者、撤权、使用未作答温习记录或上遍的判断均不能越过限制。
+- [x] 复跑 `uv run --project backend pytest backend/tests/test_scope.py -q`，预期全部通过。仅暂存本任务涉及的文件，核对差异后提交。
 
 ```shell
 git add -- backend/src/afterread/modules/conversations/scope.py backend/migrations/versions/0402_runs.py backend/src/afterread/api/threads.py backend/src/afterread/api/grants.py backend/src/afterread/companion/context.py web/src/features/companion/SourcePicker.tsx backend/tests/integration/test_run_scope.py backend/tests/test_scope.py

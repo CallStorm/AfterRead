@@ -137,3 +137,14 @@ M4.1（`5c904e6`）新增迁移 `0401` 和 5 个操作。运行以下检查，�
 uv run --project backend --locked pytest backend/tests/test_bindings.py backend/tests/integration/test_gateway.py backend/tests/test_contract.py -q
 uv run --project backend --locked pytest e2e/test_models.py -q
 ```
+
+## M4.2 讨论与授权验收
+
+`b4f8cd9` 新增迁移 `0402` 和 8 个操作。隔离环境下后端 8 项、浏览器 1 项通过。覆盖空库与 0401 升级、重复准备、跨账号访问、旧遍次与温习保护、按笔记关联的阅读进度检查、排除来源的派生卡片、撤回及后续运行取消。准备时只核对本地绑定，发送前核验使用模拟目录。未调用真实模型。
+
+```powershell
+uv run --project backend --locked pytest backend/tests/test_scope.py backend/tests/integration/test_run_scope.py backend/tests/test_contract.py -q
+uv run --project backend --locked pytest e2e/test_companion.py -q
+```
+
+进度检查使用笔记关联的阅读记录及可比较的百分比。自由文本位置没有自动换算为进度，不能据此保证完全防剧透。当前不自动加载历史消息作为模型输入。授权范围与后续外发必须在服务端重新核对。

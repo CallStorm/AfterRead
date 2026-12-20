@@ -38,6 +38,28 @@ PROTECTED = """
 """
 
 
+# A later edit can repeat the answer or reuse an image from the original note.
+PROTECTED_SOURCES = f"""
+    WITH protected_notes AS (
+        SELECT DISTINCT n.reader_id,n.note_id
+        FROM cards c
+        JOIN card_versions v ON (v.reader_id,v.card_id)=(c.reader_id,c.id)
+        JOIN sources k ON (k.reader_id,k.card_version_id)=(v.reader_id,v.id)
+        JOIN source_links l ON (l.reader_id,l.derived_id)=(k.reader_id,k.id)
+        JOIN sources b ON (b.reader_id,b.id)=(l.reader_id,l.basis_id)
+        JOIN note_versions n ON (n.reader_id,n.id)=(b.reader_id,b.note_version_id)
+        WHERE c.reader_id=%s AND c.deleted_at IS NULL AND {PROTECTED}
+    ), versions AS (
+        SELECT s.reader_id,s.id FROM protected_notes p
+        JOIN note_versions n USING (reader_id,note_id)
+        JOIN sources s ON (s.reader_id,s.note_version_id)=(n.reader_id,n.id)
+    )
+    SELECT id FROM versions
+    UNION SELECT l.basis_id FROM versions v JOIN source_links l
+        ON (l.reader_id,l.derived_id)=(v.reader_id,v.id)
+"""
+
+
 def require_history(conn, owner, card_id):
     blocked = conn.execute(
         "SELECT 1 FROM cards c WHERE c.reader_id=%s AND c.id=%s AND c.deleted_at IS NULL AND "

@@ -13,7 +13,7 @@ from afterread.api.notes import NOTE, Document
 from afterread.api.session import ReaderContext, RequestKey, SessionError
 from afterread.modules.knowledge.confirm import invalidate_drafts, lock_reader
 from afterread.modules.reading.comparison import PRIOR_RUNS, can_compare
-from afterread.modules.reading.visibility import PROTECTED, require_history
+from afterread.modules.reading.visibility import PROTECTED, PROTECTED_SOURCES, require_history
 
 router = APIRouter()
 
@@ -123,8 +123,9 @@ def compare_readings(
             raise SessionError(404, "RESOURCE_UNAVAILABLE")
         previous = cur.execute(
             f"""SELECT source_id FROM ({NOTE}) AS history
-            WHERE reading_id IN ({PRIOR_RUNS}) ORDER BY created_at DESC,version_id""",
-            (owner, *prior),
+            WHERE reading_id IN ({PRIOR_RUNS}) AND source_id NOT IN ({PROTECTED_SOURCES})
+            ORDER BY created_at DESC,version_id""",
+            (owner, *prior, owner),
         ).fetchall()
     return Comparison(
         current_source_id=initial["source_id"],

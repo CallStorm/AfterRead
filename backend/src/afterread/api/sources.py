@@ -9,7 +9,7 @@ from afterread.adapters.postgres import finish_request
 from afterread.api.assets import claim
 from afterread.api.library import Input, Text, one
 from afterread.api.session import ReaderContext, RequestKey, SessionError
-from afterread.modules.reading.visibility import require_history
+from afterread.modules.reading.visibility import PROTECTED_SOURCES, require_history
 
 router = APIRouter()
 
@@ -72,6 +72,10 @@ def get_source(source_id: UUID, context: ReaderContext) -> Source:
     row = one(conn, SOURCE, (reader.account_id, source_id))
     if row["review_card_id"]:
         require_history(conn, reader.account_id, row["review_card_id"])
+    elif row["kind"] in ("note_version", "asset") and conn.execute(
+        f"SELECT 1 WHERE %s IN ({PROTECTED_SOURCES})", (source_id, reader.account_id)
+    ).fetchone():
+        raise SessionError(409, "ANSWER_REQUIRED")
     return row
 
 

@@ -135,6 +135,10 @@ def test_private_comparison(library, monkeypatch):
 
     post("/api/v1/cards/" + card + "/attempts", mode="self")
     assert compare().json()["candidates"] == []
+    assert compare().json()["previous_source_ids"] == []
+    for record in (prior, revised):
+        assert a.get("/api/v1/sources/" + record["source_id"]).status_code == 409
+    assert a.get("/api/v1/sources/" + initial["source_id"]).status_code == 200
     assert compare(card_id=card).status_code == 409
     assert (
         a.delete("/api/v1/notes/" + initial["note_id"], headers=keyed(a)).status_code

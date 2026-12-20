@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { JSONContent } from '@tiptap/core'
 import { DocumentView } from '../../components/NoteEditor'
 import { useItem } from '../reading/data'
@@ -28,7 +29,8 @@ type Source = {
   kind: string; text?: string; location?: string; entity_id: string; basis_ids: string[]
 }
 
-function SourceItem({ id, attachment = false }: { id: string; attachment?: boolean }) {
+function SourceItem({ id, trail = [] }: { id: string; trail?: string[] }) {
+  const [expanded, expand] = useState(false)
   const result = useItem<Source>('/sources/' + id)
   const data = result.data
   if (result.error) return <small>出处已失效或暂时无法读取</small>
@@ -36,12 +38,15 @@ function SourceItem({ id, attachment = false }: { id: string; attachment?: boole
   if (data.kind === 'asset') return <a href={imageUrl(data.entity_id)} target="_blank" rel="noreferrer">
     <Preview id={data.entity_id} alt="查看出处原图" />
   </a>
-  if (attachment) return null
+  const next = data.basis_ids.filter(key => key !== id && !trail.includes(key))
   return <blockquote>
     <small>{data.kind === 'note_version' ? '笔记原文' : '历史观点'} {data.location}</small>
     {data.text && <div>{data.text}</div>}
-    {data.kind === 'note_version' && <div className="line">{data.basis_ids.map(key =>
-      <SourceItem key={key} id={key} attachment />)}</div>}
+    {!!next.length && data.kind !== 'note_version' &&
+      <button type="button" className="quiet" aria-expanded={expanded}
+        onClick={() => expand(!expanded)}>追溯本版依据</button>}
+    {(expanded || data.kind === 'note_version') && <div className="line">{next.map(key =>
+      <SourceItem key={key} id={key} trail={[...trail, id]} />)}</div>}
   </blockquote>
 }
 

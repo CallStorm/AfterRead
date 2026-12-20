@@ -6,6 +6,7 @@ import { Activate } from '../features/settings/Activate'
 import { Members } from '../features/settings/Members'
 import { Shelf } from '../features/library/Shelf'
 import { Jobs } from '../features/settings/Jobs'
+import { ModelPreferences } from '../features/settings/ModelPreferences'
 import { ReviewGate } from '../features/knowledge/Review'
 import { Recover, Security } from '../features/settings/Security'
 
@@ -231,6 +232,7 @@ function Study({ account, token, onExpired }: { account: Account; token: string;
       </section>
       <Shelf token={token} />
       <Jobs token={token} />
+      <ModelPreferences token={token} admin={account.role === 'admin'} />
       <section className="panel" id="devices">
         <div className="panel-heading">
           <h2>

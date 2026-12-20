@@ -36,7 +36,7 @@ export function More({ feed }: { feed: ReturnType<typeof useFeed<unknown>> }) {
     onClick={() => feed.fetchNextPage()}>加载更多</button>
 }
 
-export function useWrite(token: string) {
+export function useWrite(token: string, formatError?: (error: unknown) => string) {
   const cache = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -59,11 +59,11 @@ export function useWrite(token: string) {
       const detail = e instanceof ApiError && e.status === 409 ? '内容有变化或与已有记录冲突，请刷新核对。'
         : e instanceof ApiError && e.status === 422 ? '请检查填写的内容和图片。'
         : '保存失败，请稍后重试。'
-      setError(messageFor(e, detail))
+      setError(formatError ? formatError(e) : messageFor(e, detail))
     } finally {
       setBusy(false)
       pending.current = false
     }
   }
-  return { busy, error, write }
+  return { busy, error, write, clearError: () => setError('') }
 }

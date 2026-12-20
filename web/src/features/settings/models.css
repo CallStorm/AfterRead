@@ -1,0 +1,8 @@
+.model-list { padding: 4px 0 18px; overflow-wrap: anywhere; }
+.model-list [aria-pressed=true] { background: #e5efe5; color: #155444; }
+.model-list article { padding: 12px 0; border-top: 1px solid #e1e4d9; }
+.model-list form { background: #f6f7f1; padding: 16px; border-radius: 12px; }
+.model-list small { display: block; line-height: 1.6; }
+.model-list fieldset { align-items: end; margin: 12px 0 0; padding: 0; border: none; min-width: 0; }
+.model-list label { flex: 1 1 150px; font-size: 14px; min-width: 0; }
+.model-list input { display: block; margin-top: 5px; width: 100%; border: 1px solid #cbd7cb; border-radius: 8px; padding: 10px; font: inherit; }

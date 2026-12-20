@@ -7,10 +7,15 @@ import pytest
 
 
 @pytest.fixture(scope="module")
-def workspace():
+def workspace(request):
     compose = Path(__file__).resolve().parents[1] / "deploy/afterread/compose.dev.yaml"
     project = f"afterread-boot-{secrets.token_hex(8)}"
     env = dict(os.environ, COMPOSE_DISABLE_ENV_FILE="1")
+    # Never inherit a developer's live model gateway, even if it is exported.
+    env.update(AFTERREAD_GATEWAY_CATALOG_URL="", AFTERREAD_GATEWAY_KEY="")
+    if getattr(request.module, "MOCK_CATALOG", False):
+        env.update(AFTERREAD_GATEWAY_CATALOG_URL="http://127.0.0.1:8787/catalog",
+                   AFTERREAD_GATEWAY_KEY="fictional-test-catalog-key")
     for role in ("DB", "MIGRATE", "APP"):
         env[f"AFTERREAD_DEV_{role}_PASSWORD"] = secrets.token_hex(32)
     for service in ("DB", "API", "WEB"):

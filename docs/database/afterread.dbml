@@ -778,6 +778,7 @@ Table content_grants {
   source_id uuid [not null]
   binding_id uuid [not null]
   only_run_id uuid
+  batch_id uuid [note: '批量授权的幂等回执，单次运行授权留空。']
   granted_at timestamptz [not null]
   expires_at timestamptz
   revoked_at timestamptz
@@ -786,6 +787,7 @@ Table content_grants {
     (reader_id, id) [pk]
     (reader_id, source_id, id) [unique]
     (reader_id, source_id, binding_id, revoked_at)
+    (reader_id, batch_id)
   }
 
   checks {

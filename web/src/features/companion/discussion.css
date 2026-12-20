@@ -1,0 +1,6 @@
+.companion { margin-block: 10px; overflow-wrap: anywhere; }
+.companion:has([aria-expanded=true]) { padding: 18px; border: 1px solid #d3dbce; border-radius: 12px; background: #fcfcf8; }
+.companion .line select { width: auto; }
+.companion fieldset { min-width: 0; }
+.companion .question-text { white-space: pre-wrap; }
+.companion summary { cursor: pointer; color: #345e4c; }

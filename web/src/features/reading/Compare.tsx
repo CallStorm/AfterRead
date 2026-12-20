@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Discussion from '../companion/SourcePicker'
 import type { JSONContent } from '@tiptap/core'
 import { api, messageFor } from '../../clients/http'
 import { DraftEditor } from '../knowledge/DraftEditor'
@@ -43,6 +44,8 @@ export function Compare({ token, readingId, versionId, proposal, onCompared }: {
         </section>
         <section><h4>这次的独立判断</h4><Evidence ids={[data.current_source_id]} /></section>
       </div>
+      <Discussion token={token} readingId={readingId} compare={{ initial: versionId,
+        previous: [...data.previous_source_ids, ...data.candidates.map(card => card.source_id)] }} />
       {result ? <p role="status">{result.original.card_id === result.receipt.entity_id
         ? '原卡已修订至第 ' + result.receipt.version_no + ' 版，沿用原温习计划。'
         : '已另建第 1 版，未复制温习计划。原卡保留第 ' + result.original.version_no + ' 版。'}</p>

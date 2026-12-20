@@ -3,6 +3,7 @@ import type { JSONContent } from '@tiptap/core'
 import { DocumentView, NoteEditor } from '../../components/NoteEditor'
 import { useQueryClient } from '@tanstack/react-query'
 import { Compare } from './Compare'
+import Discussion from '../companion/SourcePicker'
 import { Cards } from '../knowledge/Cards'
 import { PlanButton } from '../growth/Practice'
 import { DraftEditor } from '../knowledge/DraftEditor'
@@ -237,6 +238,7 @@ export function Workspace({ token, readingId, archived, active, onDraft, rereadi
     </div>
     {rereading && <small>先保存一条「独立判断」，再从该笔记主动对照上次阅读。</small>}
     {showCards && <Cards token={token} readingId={readingId} />}
+    <Discussion token={token} readingId={readingId} />
     {source && <DraftEditor token={token} sourceId={source} readingId={readingId} close={() => setSource('')} />}
     {feed.isSuccess && !feed.items.length && <small>{later ? '没有待思考的笔记。' : '这一遍还没有笔记。'}</small>}
     {feed.items.map(note => <Entry key={note.note_id} token={token} note={note}

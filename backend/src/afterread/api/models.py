@@ -97,7 +97,7 @@ def default_id(conn, purpose):
     return row[0] if row else None
 
 
-def resolve_choice(conn, purpose: Purpose) -> Binding:
+def local_choice(conn, purpose: Purpose) -> Binding:
     """Resolve within a reader transaction. Never skip a stale personal override."""
     conn.execute("SELECT pg_advisory_xact_lock_shared(401,1)")
     override = conn.execute(
@@ -109,7 +109,16 @@ def resolve_choice(conn, purpose: Purpose) -> Binding:
     target = override[0] if override else default_id(conn, purpose)
     if not target:
         raise SessionError(409, "MODEL_BINDING_CONFLICT")
-    return verified_choice(conn, purpose, target)
+    item = binding(conn, target)
+    if not item.enabled or item.purpose != purpose:
+        raise SessionError(409, "MODEL_BINDING_CONFLICT")
+    return item
+
+
+def resolve_choice(conn, purpose: Purpose) -> Binding:
+    item = local_choice(conn, purpose)
+    verify(item)
+    return item
 
 
 @router.get("/models", operation_id="listBindings", response_model_exclude_none=True)

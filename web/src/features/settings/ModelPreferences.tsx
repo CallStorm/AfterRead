@@ -6,14 +6,14 @@ import './models.css'
 
 const purposes = { chat: '文字伴读', vision: '图片识别', embedding: '向量检索', rerank: '结果重排' }
 type Purpose = keyof typeof purposes
-type Binding = {
+export type Binding = {
   binding_id: string; purpose: Purpose; alias: string; recipient: string; revision: number
   enabled: boolean; system_default: boolean; personal_override: boolean; dimensions?: number
 }
 type Props = { token: string; admin: boolean }
 
 // Resolve defaults and overrides only from a complete directory.
-async function directory({ signal }: { signal: AbortSignal }) {
+export async function directory({ signal }: { signal: AbortSignal }) {
   const items: Binding[] = []
   let cursor: string | undefined
   do {

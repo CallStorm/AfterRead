@@ -1,0 +1,178 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import type { JSONContent } from '@tiptap/core'
+import { ApiError, messageFor } from '../../clients/http'
+import { More, useFeed, useItem, useWrite } from '../reading/data'
+import { directory, type Binding } from '../settings/ModelPreferences'
+import type { Card } from '../knowledge/Knowledge'
+import './discussion.css'
+
+type Scope = { token: string; readingId?: string }
+type Thread = { thread_id: string; scope: 'run' | 'library'; created_at: string }
+type Message = { message_id: string; speaker: string; state: string; body?: string; ai_run_id?: string }
+type Grant = { grant_id: string; source_id: string; binding_id: string; only_run_id?: string; revoked_at?: string; expires_at?: string }
+type Note = { source_id: string; version_no: number; doc?: JSONContent }
+type Comparison = { initial: string; previous: string[] }
+const states = { pending: '等待启动', running: '回答中', cancelled: '已取消', done: '已完成', failed: '失败', unknown: '结果未知' }
+
+function explain(error: unknown) {
+  const text = error instanceof ApiError && error.code === 'MODEL_BINDING_CONFLICT'
+    ? '接收方已变更或停用，请核对模型偏好并重新授权。'
+    : '请核对来源版本、排除项、阅读进度和跨书权限。'
+  return messageFor(error, text)
+}
+
+function label(model: Binding) {
+  return model.alias + ' · ' + model.recipient + ' · 第 ' + model.revision + ' 版'
+}
+
+function RunStatus({ id }: { id: string }) {
+  const run = useItem<{ state: keyof typeof states }>('/ai-runs/' + id)
+  return <small>{run.data ? states[run.data.state] : '正在核对状态'}</small>
+}
+
+function Permissions({ token, models }: { token: string; models: Binding[] }) {
+  const grants = useFeed<Grant>('/grants')
+  const { write, error, busy } = useWrite(token, explain)
+  return <div className="stack">
+    <strong>书房全部授权</strong>
+    <small>撤回单次授权会取消对应的待执行问题，保留原文。</small>
+    {grants.items.map(g => {
+      const model = models.find(m => m.binding_id === g.binding_id)
+      return <div className="line between" key={g.grant_id}>
+        <div><a href={'#source/' + g.source_id} target="_blank" rel="noreferrer">查看原始版本</a>
+          <small> · {g.only_run_id ? '仅本次' : '持续授权'} · {model ? label(model) : '绑定不可用'}</small></div>
+        {g.revoked_at ? <small>已撤回</small> : g.expires_at && Date.parse(g.expires_at) <= Date.now()
+          ? <small>已过期</small> : <button disabled={busy} className="quiet"
+            onClick={() => write('/grants/' + g.grant_id, undefined, 'DELETE')}>撤回授权</button>}
+      </div>
+    })}
+    <More feed={grants} />
+    {error && <small role="alert">{error}</small>}
+  </div>
+}
+
+function plain(node?: JSONContent): string {
+  return node?.text ?? node?.content?.map(plain).join(' ') ?? ''
+}
+
+function Question({ token, readingId, thread, model, compare }: Scope & {
+  thread: string; model: Binding; compare?: Comparison
+}) {
+  const suffix = readingId ? '?reading_id=' + readingId : ''
+  const notes = useFeed<Note>('/notes' + suffix)
+  const cards = useFeed<Card>('/cards' + suffix)
+  const [choices, setChoices] = useState<Record<string, string>>({})
+  const [question, setQuestion] = useState('')
+  const [consent, agree] = useState(false)
+  const [notice, notify] = useState('')
+  const { busy, write, error } = useWrite(token, explain)
+  const options = new Map<string, string>()
+  for (const note of notes.items) {
+    const text = plain(note.doc).trim()
+    if (text) options.set(note.source_id, text.slice(0, 90) + ' · 第 ' + note.version_no + ' 版')
+  }
+  for (const { current } of cards.items) options.set(current.source_id, current.title + ' · 第 ' + current.version_no + ' 版')
+  compare?.previous.forEach((id, i) => options.set(id, '上次阅读材料 ' + (i + 1)))
+  const ids = (mode: string) => Object.keys(choices).filter(id => choices[id] === mode)
+  const selected = ids('selected')
+  const excluded = ids('excluded')
+  const missing = [...selected, ...excluded].some(id => !options.has(id))
+  async function prepare() {
+    const result = await write('/threads/' + thread + '/runs', {
+      binding_id: model.binding_id, scenario: compare ? 'compare' : 'discuss', question: question.trim(),
+      consent: 'once', selected_source_ids: selected.length ? selected : undefined,
+      exclude_source_ids: excluded.length ? excluded : undefined, initial_note_version_id: compare?.initial,
+    })
+    if (result) {
+      setQuestion('')
+      setChoices({})
+      agree(false)
+      notify('问题已保存，尚未发送。')
+    }
+  }
+  return <fieldset disabled={busy} className="stack">
+    <strong>{label(model)}</strong>
+    <small>只准备文字，图片和未选中的历史不会随问题发送。{!readingId && '跨书材料需先在出处与权限中允许跨书使用。'}</small>
+    {[...options].map(([id, name]) => <div className="line between" key={id}>
+      <a href={'#source/' + id} target="_blank" rel="noreferrer">{name}</a>
+      <select aria-label={name} value={choices[id] ?? ''} onChange={e => {
+        setChoices({ ...choices, [id]: e.target.value }); agree(false); notify('')
+      }}>
+        <option value="">不选</option><option value="selected">选中</option><option value="excluded">明确排除</option>
+      </select>
+    </div>)}
+    <More feed={notes} /><More feed={cards} />
+    {missing && <button className="quiet" onClick={() => { setChoices({}); agree(false) }}>来源已变化，清空选择</button>}
+    <label>我的问题<textarea rows={3} value={question} onChange={e => {
+      setQuestion(e.target.value); agree(false); notify('')
+    }} /></label>
+    <label><input type="checkbox" checked={consent} onChange={e => agree(e.target.checked)} /> 仅授权本次问题和选中的文字（{selected.length} 项）</label>
+    <div className="line">
+      <button disabled={!question.trim() || !consent || missing} onClick={prepare}>准备问题</button>
+      <small>当前版本只保存问题，不启动推理。</small>
+    </div>
+    {!!selected.length && <details>
+      <summary>单独管理持续授权</summary>
+      <p>允许上述接收方在今后的文字伴读中使用选中的 {selected.length} 项，直到撤回。不包含问题。</p>
+      <button className="quiet" disabled={missing} onClick={async () => {
+        if (await write('/grants', { source_ids: selected, binding_id: model.binding_id })) notify('已保存持续授权。')
+      }}>确认持续授权</button>
+    </details>}
+    {notice && <small role="status">{notice}</small>}
+    {error && <small role="alert">{error}</small>}
+  </fieldset>
+}
+
+function Conversation({ token, readingId, thread, compare }: Scope & { thread: string; compare?: Comparison }) {
+  const [grants, show] = useState(false)
+  const feed = useFeed<Message>('/threads/' + thread + '/messages')
+  const models = useQuery({ queryKey: ['study', '/models'], queryFn: directory, retry: false })
+  const chat = models.data?.filter(item => item.purpose === 'chat') ?? []
+  const model = chat.find(item => item.personal_override) ?? chat.find(item => item.system_default)
+  return <>
+    {feed.items.map(m => <div key={m.message_id}>
+      <div className="line"><strong>{m.speaker === 'reader' ? '我' : '阅读秘书'}</strong>
+        {m.state !== 'complete' && <small>未完成</small>}
+        {m.ai_run_id && <RunStatus id={m.ai_run_id} />}</div>
+      <div className="question-text">{m.body}</div>
+    </div>)}
+    <More feed={feed} />
+    {models.isSuccess && model?.enabled
+      ? <Question key={model.binding_id} token={token} thread={thread} readingId={readingId} model={model} compare={compare} />
+      : <small>请在「模型偏好」中确认可用的文字伴读接收方。</small>}
+    <button className="quiet" aria-expanded={grants} onClick={() => show(!grants)}>管理授权</button>
+    {grants && <Permissions token={token} models={models.data ?? []} />}
+  </>
+}
+
+export default function Discussion({ token, readingId, compare }: Scope & { compare?: Comparison }) {
+  const [open, toggle] = useState(false)
+  const [thread, select] = useState('')
+  const list = useFeed<Thread>('/threads' + (readingId ? '?reading_id=' + readingId : ''), open)
+  const { busy, write, error } = useWrite(token)
+  async function create() {
+    const result = await write<Thread>('/threads', readingId ? { scope: 'run', reading_id: readingId } : { scope: 'library' })
+    if (result) select(result.value.thread_id)
+  }
+  return <section className="companion stack">
+    <div className="line">
+      <button className="quiet" aria-expanded={open} onClick={() => toggle(!open)}>
+        {compare ? '准备对照讨论' : readingId ? '本遍讨论' : '书房讨论'}
+      </button>
+      {open && <button className="quiet" disabled={busy} onClick={create}>新建讨论</button>}
+    </div>
+    {open && <>
+      {error && <small role="alert">{error}</small>}
+      {list.items.filter(t => t.scope === (readingId ? 'run' : 'library')).map(t =>
+        <div className="line between" key={t.thread_id}>
+          <small>{new Date(t.created_at).toLocaleString('zh-CN')}</small>
+          <button className="quiet" disabled={thread === t.thread_id} onClick={() => select(t.thread_id)}>
+            {thread === t.thread_id ? '当前讨论' : '打开讨论'}
+          </button>
+        </div>)}
+      <More feed={list} />
+      {thread && <Conversation key={thread} thread={thread} token={token} readingId={readingId} compare={compare} />}
+    </>}
+  </section>
+}

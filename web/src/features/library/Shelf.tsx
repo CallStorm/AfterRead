@@ -11,6 +11,7 @@ const Evidence = lazy(() => import('../knowledge/Knowledge').then(module => ({ d
 const BookProgress = lazy(() => import('../growth/BookProgress').then(module => ({ default: module.BookProgress })))
 const Growth = lazy(() => import('../growth/Practice').then(module => ({ default: module.Growth })))
 const Workspace = lazy(() => import('../reading/Workspace').then(module => ({ default: module.Workspace })))
+const Discussion = lazy(() => import('../companion/SourcePicker'))
 const Cards = lazy(() => import('../knowledge/Cards').then(module => ({ default: module.Cards })))
 
 const filters = { all: '全部', reading: '在读', wanted: '想读', finished: '读完', paused: '暂停', archived: '已归档' }
@@ -242,6 +243,7 @@ export function Shelf({ token }: { token: string }) {
           </div>
         </div>
         <Today follow={setGrowth} />
+        <Suspense fallback={null}><Discussion token={token} /></Suspense>
         <nav className="line filters" aria-label="书架分类">
           {Object.entries(filters).map(([key, name]) => <button key={key} className="quiet"
             aria-pressed={key === filter} onClick={() => setFilter(key)}>{name}</button>)}

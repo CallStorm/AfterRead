@@ -1,8 +1,7 @@
 """A single request-scoped agent. Only B's OpenAI-compatible chat endpoint is reachable."""
 
 import json
-import os
-from urllib.parse import urlsplit
+from afterread.adapters.litellm import auth_headers, endpoint as gateway_endpoint
 
 from afterread.companion.tools import Work
 
@@ -30,7 +29,7 @@ async def _stream(work: Work):
     from pydantic_ai.models.openai import OpenAIChatModel
     from pydantic_ai.providers.openai import OpenAIProvider
 
-    url = urlsplit(os.environ["AFTERREAD_GATEWAY_CATALOG_URL"])
+    url = gateway_endpoint()
     endpoint = url._replace(path="/v1", query="", fragment="").geturl()
 
     async def guard(request):
@@ -40,6 +39,8 @@ async def _stream(work: Work):
         ):
             raise RuntimeError("invalid gateway request")
         await work.check()
+        request.headers.pop("Authorization", None)
+        request.headers.update(auth_headers())
 
     async with httpx2.AsyncClient(
         trust_env=False,
@@ -48,7 +49,7 @@ async def _stream(work: Work):
         event_hooks={"request": [guard]},
     ) as client:
         sdk = AsyncOpenAI(
-            api_key=os.environ["AFTERREAD_GATEWAY_KEY"],
+            api_key="gateway-auth-in-request-hook",
             base_url=endpoint,
             http_client=client,
             max_retries=0,

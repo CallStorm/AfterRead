@@ -3,14 +3,12 @@
 import asyncio
 import base64
 import json
-import os
 from http.client import HTTPConnection, HTTPSConnection
-from urllib.parse import urlsplit
 
 import psycopg
 from oban import worker
 
-from afterread.adapters.litellm import resolve
+from afterread.adapters.litellm import auth_headers, endpoint, resolve
 from afterread.adapters.s3 import read_object, storage
 from afterread.settings import database_url
 
@@ -26,7 +24,7 @@ def verify(alias, recipient, revision):
 
 def transcribe(alias, mime, data):
     # Same authority as the verified catalog, no redirects or automatic retries.
-    url = urlsplit(os.environ["AFTERREAD_GATEWAY_CATALOG_URL"])
+    url = endpoint()
     transport = HTTPSConnection if url.scheme == "https" else HTTPConnection
     conn = transport(url.hostname, url.port, timeout=45)
     content = [
@@ -50,7 +48,7 @@ def transcribe(alias, mime, data):
             ),
             {
                 "Content-Type": "application/json",
-                "Authorization": "Bearer " + os.environ["AFTERREAD_GATEWAY_KEY"],
+                **auth_headers(),
             },
         )
         response = conn.getresponse()

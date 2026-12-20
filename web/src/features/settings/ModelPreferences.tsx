@@ -106,7 +106,7 @@ function Directory({ token, admin }: Props) {
         if (await save('/admin/model-bindings', body, '已登记，请核对后启用。', true)) form.reset()
       }}>
         <strong>登记{purposes[purpose]}用途</strong>
-        <small>仅填写网关已有的别名和接收方。请在 LiteLLM 管理供应商和密钥。</small>
+        <small>填写网关已有的模型标识和接收方。Bifrost 请使用完整模型名。供应商和密钥在网关管理。</small>
         <fieldset className="line" disabled={pending}>
           <label>网关别名<input required name="alias" autoComplete="off" /></label>
           <label>接收方<input required name="recipient" autoComplete="off" /></label>

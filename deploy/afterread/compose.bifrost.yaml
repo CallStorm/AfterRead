@@ -1,0 +1,22 @@
+# Optional Docker Desktop override. Never pass a gateway secret to web or migrate.
+x-bifrost: &bifrost
+  environment:
+    AFTERREAD_BIFROST_LOCAL: "1"
+    AFTERREAD_GATEWAY_CATALOG_URL: http://host.docker.internal:8080/v1/models
+    AFTERREAD_GATEWAY_KEY: ""
+    AFTERREAD_GATEWAY_AUTH: bifrost
+    AFTERREAD_GATEWAY_KEY_FILE: /run/secrets/bifrost_vk
+    AFTERREAD_GATEWAY_BINDINGS_FILE: /run/secrets/bifrost_models
+  secrets:
+    - bifrost_vk
+    - bifrost_models
+
+services:
+  api: *bifrost
+  worker: *bifrost
+
+secrets:
+  bifrost_vk:
+    file: ./secrets/bifrost.vk
+  bifrost_models:
+    file: ./secrets/bifrost.models.json

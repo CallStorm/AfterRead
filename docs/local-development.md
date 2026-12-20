@@ -117,7 +117,7 @@ M3.4（`f4e911a`、`ddb63fb`、`d502d52`）新增重读对照，累计 69 个业
 
 不配置网关也能保存书摘、整理知识和温习。展开书架下方的「模型偏好」，可查看文字伴读、图片识别、向量检索和结果重排各自的接收方与版本。「刷新目录」只重新读取应用已登记的记录。
 
-管理员先在独立的 LiteLLM 管理界面维护供应商。需要联调时，在开发栈的本机环境文件填入 `AFTERREAD_GATEWAY_CATALOG_URL`（受信目录的完整 HTTPS 地址）和 `AFTERREAD_GATEWAY_KEY`（应用受限凭据），再按上文启动命令更新容器。不要把凭据填在页面或提交到 Git。仅隔离测试回环地址支持 HTTP。
+管理员先在网关管理界面维护供应商。使用本机 Bifrost 时请按下方专用说明启动。需要联调时，在开发栈的本机环境文件填入 `AFTERREAD_GATEWAY_CATALOG_URL`（受信目录的完整 HTTPS 地址）和 `AFTERREAD_GATEWAY_KEY`（应用受限凭据），再按上文启动命令更新容器。不要把凭据填在页面或提交到 Git。一般配置仅回环地址支持 HTTP。本机 Bifrost 另有显式的 Docker Desktop 配置。
 
 应用用 Bearer 凭据发起 GET。目录必须提供可核验的元数据，例如
 
@@ -173,3 +173,30 @@ node --test web/tests/events.mjs
 uv run --project backend --locked pytest backend/tests/test_recognition.py backend/tests/integration/test_ocr_worker.py backend/tests/test_contract.py -q
 uv run --project backend --locked pytest e2e/test_ocr.py -q
 ```
+
+## 本机 Bifrost
+
+Docker Desktop 开发环境可叠加 `deploy/afterread/compose.bifrost.yaml`。应用容器访问 `http://host.docker.internal:8080/v1/models`，聊天与识图使用同一主机的 `/v1/chat/completions`。这项 HTTP 例外只适用于本机开发。跨机器请使用受信 HTTPS。
+
+在 `deploy/afterread/secrets/` 准备两个 UTF-8 文件。它们由 Git 忽略，仅挂载到 API 和 Worker。请勿将内容贴进工单或提交到仓库。
+
+- `bifrost.vk` 只存放分配给 AfterRead 的[虚拟密钥](https://docs.getbifrost.ai/features/governance/virtual-keys)。应用将其放进 `x-bf-vk`。空文件会阻止请求。
+- `bifrost.models.json` 存放人工核验的用途、接收方和版本。初始值为 `[]`，不会授权任何模型。以下是格式示例，使用时替换为网关实际允许的模型和接收方。
+
+```json
+[{"id":"openai/gpt-4","purpose":"chat","recipient":"openai","revision":1}]
+```
+
+模型标识须在实时目录中唯一存在。若网关提供用途、所有者、接收方或版本等字段，必须与本地配置一致。普通目录无法证明底层路由未变，管理员应在更换接收方前停用旧绑定、核对路由并提高版本。应用不会根据模型名猜测视觉能力。识图需另列 `vision` 配置。
+
+```powershell
+docker compose -f deploy/afterread/compose.dev.yaml -f deploy/afterread/compose.bifrost.yaml up --build -d --wait
+```
+
+启动后，在「模型偏好」按用途登记同一个完整标识与接收方，核验后启用。以后重建也要带上这两个配置文件。只读检查目录可在 API 容器内运行以下命令，不显示凭据。
+
+```powershell
+docker compose -f deploy/afterread/compose.dev.yaml -f deploy/afterread/compose.bifrost.yaml exec -T api python -c "from afterread.adapters.litellm import _catalog; print([m.get('id') for m in _catalog()])"
+```
+
+通用适配器默认使用 Bearer。若其他受信实例仅启用 Basic，可在服务端配置 `AFTERREAD_GATEWAY_AUTH=basic`，并将 `AFTERREAD_GATEWAY_KEY_FILE` 指向仅含用户名、半角冒号与密码的专用凭据文件。适配器按配置发送一种认证，不会在失败后尝试其他凭据。

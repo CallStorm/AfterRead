@@ -9,6 +9,10 @@ import pytest
 @pytest.fixture
 def postgres(monkeypatch):
     """Run a fresh PostgreSQL 17 instance. Never reuse a caller's database."""
+    for name in ("AFTERREAD_GATEWAY_AUTH", "AFTERREAD_GATEWAY_KEY_FILE",
+                 "AFTERREAD_GATEWAY_BINDINGS_FILE", "AFTERREAD_BIFROST_LOCAL",
+                 "AFTERREAD_GATEWAY_KEY", "AFTERREAD_GATEWAY_CATALOG_URL"):
+        monkeypatch.delenv(name, raising=False)
     compose = Path(__file__).resolve().parents[2] / "deploy/afterread/compose.dev.yaml"
     project = f"afterread-test-{secrets.token_hex(8)}"
     env = dict(os.environ, COMPOSE_DISABLE_ENV_FILE="1")

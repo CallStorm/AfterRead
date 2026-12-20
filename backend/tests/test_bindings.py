@@ -14,6 +14,7 @@ def test_permitted_binding():
 
 
 def test_catalog_requires_unambiguous_identity(monkeypatch):
+    monkeypatch.delenv("AFTERREAD_GATEWAY_BINDINGS_FILE", raising=False)
     row = dict(id="paper", purpose="chat", revision=1, recipient="North")
     rows = [row]
     monkeypatch.setattr(litellm, "_catalog", lambda: rows)

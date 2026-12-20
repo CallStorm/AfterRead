@@ -161,7 +161,7 @@ git commit --only -m "feat: M3.2 合书温习与到期计划" -- backend/src/aft
 | `recordFollowUp` | `POST /practices/{practice_id}/events` | 201 | 记录尝试、结果、未尝试、推迟、调整或停止 |
 | `getBookProgress` | `GET /books/{book_id}/progress` | 200 | 分别汇总阅读天数、知识、修订与行动 |
 
-- [ ] **先写失败用例**　放入 `backend/tests/test_history.py`。
+- [x] **先写失败用例**　放入 `backend/tests/test_history.py`。
 
 ```python
 from afterread.modules.practice.history import tried_count
@@ -173,19 +173,19 @@ def test_tried_count():
     assert tried_count(events + [("p1", "attempt"), ("p1", "result")]) == 1
 ```
 
-- [ ] 运行 `uv run --project backend pytest backend/tests/test_history.py -q`。首次应因缺少 `tried_count` 或断言不满足而失败。若是依赖或数据源错误，先修复环境再重跑。
-- [ ] **实现最小规则**　放入 `backend/src/afterread/modules/practice/history.py`。
+- [x] 运行 `uv run --project backend pytest backend/tests/test_history.py -q`。首次应因缺少 `tried_count` 或断言不满足而失败。若是依赖或数据源错误，先修复环境再重跑。
+- [x] **实现最小规则**　放入 `backend/src/afterread/modules/practice/history.py`。
 
 ```python
 def tried_count(events: list[tuple[str, str]]) -> int:
     return len({p for p, kind in events if kind in {"attempt", "result"}})
 ```
 
-- [ ] 在 `backend/migrations/versions/0303_practices.py` 中按依赖顺序建表和索引。为私人表同步加入读者约束和行级策略。本次扩展的列与复合外键同事务生效。同时重建仅允许一个来源非空的检查和唯一索引。从空库和上一迁移各验证一次。
-- [ ] 增加 event_id 来源。启用实践草稿。由原话、书摘或知识版本带入至少一个来源，确认时一起创建实践和第一条计划事件。多个来源按书去重，跨书时保留各自的确切版本。
-- [ ] 锁实践校验 expected_seq，按顺序追加调整、尝试、结果、未尝试、推迟或停止事件。同时更新当前状态及下一次回访。今日加入回访，统计按阅读日期、卡片、修订和实践身份分别去重。
-- [ ] **验证实际行为**　同一实践从两本书可查，成长总览只计一次。先推迟、再记未尝试都不算已实践。记录一次尝试及结果只计一件做过的事。停跟后今日不再展示。
-- [ ] 复跑 `uv run --project backend pytest backend/tests/test_history.py -q`，预期全部通过。另跑 `uv run --project backend pytest e2e/test_practice.py -q`，确认集成用例通过。仅暂存本任务涉及的文件，核对差异后提交。
+- [x] 在 `backend/migrations/versions/0303_practices.py` 中按依赖顺序建表和索引。为私人表同步加入读者约束和行级策略。本次扩展的列与复合外键同事务生效。同时重建仅允许一个来源非空的检查和唯一索引。从空库和上一迁移各验证一次。
+- [x] 增加 event_id 来源。启用实践草稿。由原话、书摘或知识版本带入至少一个来源，确认时一起创建实践和第一条计划事件。多个来源按书去重，跨书时保留各自的确切版本。
+- [x] 锁实践校验 expected_seq，按顺序追加调整、尝试、结果、未尝试、推迟或停止事件。同时更新当前状态及下一次回访。今日加入回访，统计按阅读日期、卡片、修订和实践身份分别去重。
+- [x] **验证实际行为**　同一实践从两本书可查，成长总览只计一次。先推迟、再记未尝试都不算已实践。记录一次尝试及结果只计一件做过的事。停跟后今日不再展示。
+- [x] 复跑 `uv run --project backend pytest backend/tests/test_history.py -q`，预期全部通过。另跑 `uv run --project backend pytest e2e/test_practice.py -q`，确认集成用例通过。仅暂存本任务涉及的文件，核对差异后提交。
 
 ```shell
 git add -- backend/src/afterread/modules/practice/history.py backend/migrations/versions/0303_practices.py backend/src/afterread/api/practices.py backend/src/afterread/api/reviews.py backend/src/afterread/modules/knowledge/confirm.py web/src/features/growth/Practice.tsx web/src/features/growth/BookProgress.tsx e2e/test_practice.py backend/tests/test_history.py
@@ -204,7 +204,7 @@ git commit --only -m "feat: M3.3 多书实践、回访和成长统计" -- backen
 | --- | --- | --- | --- |
 | `compareReadings` | `POST /readings/{reading_id}/comparisons` | 200 | 先保存本遍的独立判断，再主动对照其他遍次 |
 
-- [ ] **先写失败用例**　放入 `backend/tests/test_comparison.py`。
+- [x] **先写失败用例**　放入 `backend/tests/test_comparison.py`。
 
 ```python
 from afterread.modules.reading.comparison import can_compare
@@ -216,18 +216,18 @@ def test_can_compare():
     assert not can_compare("r2", "r2", "excerpt", True)
 ```
 
-- [ ] 运行 `uv run --project backend pytest backend/tests/test_comparison.py -q`。首次应因缺少 `can_compare` 或断言不满足而失败。若是依赖或数据源错误，先修复环境再重跑。
-- [ ] **实现最小规则**　放入 `backend/src/afterread/modules/reading/comparison.py`。
+- [x] 运行 `uv run --project backend pytest backend/tests/test_comparison.py -q`。首次应因缺少 `can_compare` 或断言不满足而失败。若是依赖或数据源错误，先修复环境再重跑。
+- [x] **实现最小规则**　放入 `backend/src/afterread/modules/reading/comparison.py`。
 
 ```python
 def can_compare(current: str, note_reading: str, kind: str, own: bool) -> bool:
     return own and current == note_reading and kind == "initial"
 ```
 
-- [ ] 仅允许本人在当前遍次已经保存且未被删除的独立判断作为对照依据。进入重读页清除上遍缓存。主动请求前旧结论、暗示性标题、摘要和缩略图一并隐藏。手动原卡选择明确时默认修订，模糊匹配时先选目标。
-- [ ] 对照面板显示两遍日期、原话、不同依据和当前基础版。选择另建时清掉目标及基础版本，用户可保留相关链接。修订不复制计划，展示原卡和新卡各自结果。补上跨页返回来源定位。
-- [ ] **验证实际行为**　运行 `uv run --project backend pytest e2e/test_lychee_offline.py -q`。隔离 B 机后完成总览的八个操作，既有版本、提醒、实践均可打开。分别走修订和另建两个独立样本，模型计数为零。
-- [ ] 复跑 `uv run --project backend pytest backend/tests/test_comparison.py -q`，预期全部通过。另跑 `uv run --project backend pytest e2e/test_lychee_offline.py -q`，确认集成用例通过。仅暂存本任务涉及的文件，核对差异后提交。
+- [x] 仅允许本人在当前遍次已经保存且未被删除的独立判断作为对照依据。进入重读页清除上遍缓存。主动请求前旧结论、暗示性标题、摘要和缩略图一并隐藏。手动原卡选择明确时默认修订，模糊匹配时先选目标。
+- [x] 对照面板显示两遍日期、原话、不同依据和当前基础版。选择另建时清掉目标及基础版本，用户可保留相关链接。修订不复制计划，展示原卡和新卡各自结果。补上跨页返回来源定位。
+- [x] **验证实际行为**　运行 `uv run --project backend pytest e2e/test_lychee_offline.py -q`。隔离 B 机后完成总览的八个操作，既有版本、提醒、实践均可打开。分别走修订和另建两个独立样本，模型计数为零。
+- [x] 复跑 `uv run --project backend pytest backend/tests/test_comparison.py -q`，预期全部通过。另跑 `uv run --project backend pytest e2e/test_lychee_offline.py -q`，确认集成用例通过。仅暂存本任务涉及的文件，核对差异后提交。
 
 ```shell
 git add -- backend/src/afterread/modules/reading/comparison.py backend/src/afterread/api/library.py backend/src/afterread/modules/reading/visibility.py web/src/features/reading/Compare.tsx web/src/features/knowledge/DraftEditor.tsx e2e/test_lychee_offline.py backend/tests/test_comparison.py
@@ -237,6 +237,6 @@ git commit --only -m "feat: M3.4 重读与无模型完整验收" -- backend/src/
 
 ## 阶段验收
 
-- [ ] 一书两遍，一卡两版。第 1 版答案和计划仍可回看。两个窗口只推进一期日程。另建卡时旧卡与日程均不变。
-- [ ] 运行 `uv run --no-project --script docs/api/check_contract.py` 和 `uv run --project backend pytest backend/tests -q`。保存测试结果、提交号与未通过的场景，不能用文档校验代替运行验证。
-- [ ] 将验收结果写进交付记录，通过后进入 [M4 · 受控伴读与图片识别](2026-12-17-m4-companion.md)。
+- [x] 一书两遍，一卡两版。第 1 版答案和计划仍可回看。两个窗口只推进一期日程。另建卡时旧卡与日程均不变。
+- [x] 运行 `uv run --no-project --script docs/api/check_contract.py` 和 `uv run --project backend pytest backend/tests -q`。保存测试结果、提交号与未通过的场景，不能用文档校验代替运行验证。
+- [x] 将验收结果写进交付记录，通过后进入 [M4 · 受控伴读与图片识别](2026-12-17-m4-companion.md)。

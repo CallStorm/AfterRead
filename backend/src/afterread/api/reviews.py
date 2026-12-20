@@ -144,7 +144,15 @@ def today(context: ReaderContext) -> Today:
     )
     return Today(
         reviews=[DueCard(card_id=c, due_at=d) for c, d in rows],
-        followups=[],
+        followups=[
+            FollowUp(practice_id=pid, due_at=due)
+            for pid, due in conn.execute(
+                """SELECT id,next_followup_at FROM practices
+                WHERE reader_id=%s AND state<>'stopped' AND deleted_at IS NULL
+                AND next_followup_at<=now() ORDER BY next_followup_at,id""",
+                (reader.account_id,),
+            )
+        ],
         open_attempt_ids=[row[0] for row in attempts],
     )
 

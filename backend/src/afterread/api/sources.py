@@ -15,7 +15,7 @@ router = APIRouter()
 
 class Source(BaseModel):
     source_id: UUID
-    kind: Literal["note_version", "asset", "card_version", "attempt"]
+    kind: Literal["note_version", "asset", "card_version", "attempt", "practice_event"]
     entity_id: UUID
     reading_id: UUID | None = None
     text: str | None = None
@@ -34,11 +34,12 @@ class Visibility(Input):
 
 SOURCE = """
     SELECT s.id AS source_id, coalesce(r.card_id,k.card_id) AS review_card_id,
-        CASE WHEN s.attempt_id IS NOT NULL THEN 'attempt'
+        CASE WHEN s.event_id IS NOT NULL THEN 'practice_event'
+        WHEN s.attempt_id IS NOT NULL THEN 'attempt'
         WHEN s.card_version_id IS NOT NULL THEN 'card_version'
         WHEN s.asset_id IS NULL THEN 'note_version' ELSE 'asset' END AS kind,
-        coalesce(s.note_version_id,s.asset_id,s.card_version_id,s.attempt_id) AS entity_id,coalesce(n.run_id,k.run_id) AS reading_id,
-        coalesce(v.plain_text,k.plain_text,r.answer) AS text,v.location,s.searchable,s.cross_book,s.auth_epoch::text AS revision,
+        coalesce(s.note_version_id,s.asset_id,s.card_version_id,s.attempt_id,s.event_id) AS entity_id,coalesce(n.run_id,k.run_id) AS reading_id,
+        coalesce(v.plain_text,k.plain_text,r.answer,e.text) AS text,v.location,s.searchable,s.cross_book,s.auth_epoch::text AS revision,
         ARRAY(SELECT l.basis_id FROM source_links l JOIN sources b
             ON (b.reader_id,b.id)=(l.reader_id,l.basis_id)
             WHERE (l.reader_id,l.derived_id)=(s.reader_id,s.id)
@@ -50,9 +51,10 @@ SOURCE = """
     LEFT JOIN card_versions k ON (k.reader_id,k.id)=(s.reader_id,s.card_version_id)
     LEFT JOIN cards c ON (c.reader_id,c.id)=(k.reader_id,k.card_id)
     LEFT JOIN review_attempts r ON (r.reader_id,r.id)=(s.reader_id,s.attempt_id)
+    LEFT JOIN practice_events e ON (e.reader_id,e.id)=(s.reader_id,s.event_id)
     LEFT JOIN assets a ON (a.reader_id,a.id)=(s.reader_id,s.asset_id)
     WHERE s.reader_id=%s AND s.id=%s AND s.invalidated_at IS NULL AND s.deleted_at IS NULL
-        AND (r.answered_at IS NOT NULL OR a.state='ready' OR (c.id IS NOT NULL AND c.deleted_at IS NULL AND k.purged_at IS NULL)
+        AND (e.id IS NOT NULL OR r.answered_at IS NOT NULL OR a.state='ready' OR (c.id IS NOT NULL AND c.deleted_at IS NULL AND k.purged_at IS NULL)
              OR (n.id IS NOT NULL AND n.deleted_at IS NULL AND v.purged_at IS NULL))
 """
 

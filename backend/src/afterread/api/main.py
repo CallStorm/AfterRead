@@ -2,19 +2,20 @@ import asyncio
 
 from fastapi import Depends, FastAPI, Response
 
-from afterread.api.reviews import router as reviews_router
+from afterread.api.assets import router as assets_router
 from afterread.api.cards import router as cards_router
 from afterread.api.drafts import router as drafts_router
-from afterread.api.jobs import router as jobs_router
-from afterread.api.assets import router as assets_router
 from afterread.api.errors import install_handlers, problem_response
-from afterread.api.notes import router as notes_router
-from afterread.api.sources import router as sources_router
-from afterread.api.library import router as library_router
 from afterread.api.health import database_ready
+from afterread.api.jobs import router as jobs_router
+from afterread.api.library import router as library_router
 from afterread.api.members import router as members_router
+from afterread.api.notes import router as notes_router
+from afterread.api.practices import router as practices_router
 from afterread.api.recovery import router as recovery_router
+from afterread.api.reviews import router as reviews_router
 from afterread.api.session import SessionError, protect, router
+from afterread.api.sources import router as sources_router
 from afterread.settings import database_url
 
 READY_TIMEOUT_SECONDS = 3
@@ -24,6 +25,7 @@ def create_app() -> FastAPI:
     app = FastAPI(openapi_url=None)
     install_handlers(app)
     url = database_url()
+    app.include_router(practices_router, prefix="/api/v1", dependencies=[Depends(protect)])
     app.include_router(reviews_router, prefix="/api/v1", dependencies=[Depends(protect)])
     app.include_router(cards_router, prefix="/api/v1", dependencies=[Depends(protect)])
     app.include_router(drafts_router, prefix="/api/v1", dependencies=[Depends(protect)])

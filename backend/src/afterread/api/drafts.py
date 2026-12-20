@@ -1,21 +1,21 @@
 import json
-from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Request
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, field_validator
+from pydantic import AwareDatetime, BaseModel, Field, field_validator
 
 from afterread.adapters.postgres import finish_request
 from afterread.api.assets import claim
 from afterread.api.cards import lock_card, version
-from afterread.api.library import Input, Limit, Page, RUN, Text, one, page
+from afterread.api.library import RUN, Input, Limit, Page, Text, one, page
 from afterread.api.notes import Document
+from afterread.api.practices import practice_links
 from afterread.api.session import ReaderContext, RequestKey, SessionError
 from afterread.api.sources import SOURCE
 from afterread.modules.accounts.session import digest
-from afterread.modules.knowledge.confirm import decide_card, lock_reader
+from afterread.modules.knowledge.confirm import decide_card, lock_reader, write_plan
 from afterread.modules.reading.notes import document_text
 
 router = APIRouter()
@@ -57,13 +57,12 @@ class RevisedKnowledge(Knowledge):
     base_version_id: UUID
 
 
-# Reserved read shapes. Writes accept knowledge only in this milestone.
 class PracticePlan(Input):
     kind: Literal["practice"]
     plan: Text
     expected_result: Text | None = None
-    next_followup_at: datetime | None = None
-    source_ids: list[UUID]
+    next_followup_at: AwareDatetime | None = None
+    source_ids: list[UUID] = Field(min_length=1)
 
 
 class ProfileIdea(Input):
@@ -77,12 +76,12 @@ class ProfileIdea(Input):
 
 class Create(Input):
     reading_id: UUID | None = None
-    content: NewKnowledge | RevisedKnowledge
+    content: NewKnowledge | RevisedKnowledge | PracticePlan
 
 
 class Decision(Input):
     expected_revision: Text
-    content: NewKnowledge | RevisedKnowledge
+    content: NewKnowledge | RevisedKnowledge | PracticePlan
 
 
 class Transition(Input):
@@ -111,10 +110,14 @@ class Draft(BaseModel):
 DRAFT = """
     SELECT d.id AS draft_id,d.state,d.revision::text,d.run_id AS reading_id,
        d.payload AS content,d.created_at,d.kind,d.decision_digest,
-       CASE WHEN v.id IS NOT NULL THEN jsonb_build_object(
+       CASE WHEN e.id IS NOT NULL THEN jsonb_build_object(
+         'draft_id',d.id,'kind',d.kind,'entity_id',e.practice_id,
+         'source_id',s.id,'version_id',e.id,'version_no',e.seq)
+       WHEN v.id IS NOT NULL THEN jsonb_build_object(
          'draft_id',d.id,'kind',d.kind,'entity_id',v.card_id,
          'source_id',s.id,'version_id',v.id,'version_no',v.version_no) END AS receipt
     FROM drafts d LEFT JOIN sources s ON (s.reader_id,s.id)=(d.reader_id,d.result_id)
+    LEFT JOIN practice_events e ON (e.reader_id,e.id)=(s.reader_id,s.event_id)
     LEFT JOIN card_versions v ON (v.reader_id,v.id)=(s.reader_id,s.card_version_id)
     WHERE d.reader_id=%s
 """
@@ -172,6 +175,8 @@ def check_pending(draft, body):
 def references(context, content):
     conn, reader = context
     owner = reader.account_id
+    if isinstance(content, PracticePlan):
+        return practice_links(context, content.source_ids)
     links = [(sid, "basis") for sid in content.source_ids]
     if isinstance(content, NewKnowledge) and content.related_card_version_id:
         related = one(
@@ -351,7 +356,11 @@ def confirm(draft_id: UUID, body: Decision, context: ReaderContext, key: Request
         check_pending(draft, body)
         if draft["state"] != "pending":
             raise SessionError(409, "DRAFT_DEFERRED")
-        source = write_version(context, draft, body.content)
+        if isinstance(body.content, PracticePlan):
+            links = references(context, body.content)
+            source = write_plan(conn, owner, body.content, links)
+        else:
+            source = write_version(context, draft, body.content)
         target = base = None
         if isinstance(body.content, RevisedKnowledge):
             target, base = body.content.target_card_id, body.content.base_version_id

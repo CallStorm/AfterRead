@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { messageFor } from '../../clients/http'
 import { More, useFeed, useItem, useWrite } from '../reading/data'
 import { DraftEditor } from './DraftEditor'
+import { PlanButton } from '../growth/Practice'
 import { AnswerHistory, ScheduleForm, useLaunchReview } from './Review'
 import { Evidence, Point, type Card, type Draft, type Version } from './Knowledge'
 
@@ -43,6 +44,7 @@ function CardEntry({ token, card, readingId }: { token: string; card: Card; read
     <Point value={version} />
     <div className="line">
       {!card.archived && <button disabled={busy} onClick={() => setPanel('revise')}>修订观点</button>}
+      {!card.archived && <PlanButton token={token} source={version.source_id} />}
       {!card.archived && <>
         <button className="quiet" disabled={busy} onClick={() => launch(card.card_id, 'self')}>自主温习</button>
         <button className="quiet" aria-expanded={panel === 'schedule'} onClick={() => toggle('schedule')}>温习计划</button>

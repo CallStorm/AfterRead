@@ -3673,6 +3673,7 @@ components:
           enum: [plan, amend, attempt, result, not_yet, postpone, stop]
         occurred_at: {type: string, format: date-time}
         text: {type: string, minLength: 1}
+        expected_result: {type: string, minLength: 1}
         next_followup_at: {type: string, format: date-time}
         source_ids:
           type: array
@@ -3731,8 +3732,10 @@ components:
     PracticePage:
       type: object
       additionalProperties: false
-      required: [items]
+      required: [items, total_count, tried_count]
       properties:
+        total_count: {type: integer, minimum: 0, description: 全部符合过滤条件的实践数，跨书去重。}
+        tried_count: {type: integer, minimum: 0, description: 上述实践中至少有一次尝试或结果的数量。}
         items:
           type: array
           items: {$ref: '#/components/schemas/Practice'}

@@ -7,6 +7,8 @@ import { Progress } from '../reading/Progress'
 import { BookForm, Catalog, type Book, type Edition } from './BookForm'
 import './shelf.css'
 
+const BookProgress = lazy(() => import('../growth/BookProgress').then(module => ({ default: module.BookProgress })))
+const Growth = lazy(() => import('../growth/Practice').then(module => ({ default: module.Growth })))
 const Workspace = lazy(() => import('../reading/Workspace').then(module => ({ default: module.Workspace })))
 const Cards = lazy(() => import('../knowledge/Cards').then(module => ({ default: module.Cards })))
 
@@ -139,6 +141,7 @@ function BookView({ token, id, edition, edit, back }: {
           </div>}
         </div>
       </div>
+      <Suspense fallback={null}><BookProgress token={token} bookId={id} /></Suspense>
       {starting && <form className="paper" onSubmit={e => { e.preventDefault(); void start() }}>
         <fieldset className="stack" disabled={busy}>
           <h3>{starting.pauseId ? '确认暂停正在读的这一遍，并开始新一遍？' : '开始新的阅读'}</h3>
@@ -177,6 +180,7 @@ function fromHash() {
 
 export function Shelf({ token }: { token: string }) {
   const [knowledge, setKnowledge] = useState(false)
+  const [growth, setGrowth] = useState<string>()
   const [filter, setFilter] = useState('all')
   const [id, setId] = useState(fromHash)
   const [editing, setEditing] = useState<Book | 'new'>()
@@ -205,7 +209,10 @@ export function Shelf({ token }: { token: string }) {
       saved={open} cancel={() => setEditing(undefined)} />
       : id ? <BookView key={id} id={id} token={token} edit={setEditing}
         edition={edition?.edition_id ? edition : undefined} back={() => open()} />
-      : knowledge ? <>
+      : growth !== undefined ? <>
+        <button className="quiet" onClick={() => setGrowth(undefined)}>返回书架</button>
+        <Suspense fallback={<small>读取实践…</small>}><Growth token={token} focus={growth} /></Suspense>
+      </> : knowledge ? <>
         <button className="quiet" onClick={() => setKnowledge(false)}>返回书架</button>
         <Suspense fallback={<small>正在打开知识库…</small>}><Cards token={token} /></Suspense>
       </> : <>
@@ -213,10 +220,11 @@ export function Shelf({ token }: { token: string }) {
           <h2>我的书架</h2>
           <div className="line">
             <button className="quiet" onClick={() => setKnowledge(true)}>知识库</button>
+            <button className="quiet" onClick={() => setGrowth('')}>成长回顾</button>
             <button onClick={() => setEditing('new')}><span aria-hidden="true">＋</span>添加书籍</button>
           </div>
         </div>
-        <Today />
+        <Today follow={setGrowth} />
         <nav className="line filters" aria-label="书架分类">
           {Object.entries(filters).map(([key, name]) => <button key={key} className="quiet"
             aria-pressed={key === filter} onClick={() => setFilter(key)}>{name}</button>)}

@@ -12,12 +12,12 @@ export function useItem<T>(path: string, enabled = true) {
   })
 }
 
-export function useFeed<T>(path: string, enabled = true) {
+export function useFeed<T, Meta = unknown>(path: string, enabled = true) {
   const result = useInfiniteQuery({
     queryKey: ['study', path], enabled, initialPageParam: '',
     queryFn: ({ signal, pageParam }) => {
       const suffix = (path.includes('?') ? '&' : '?') + 'cursor=' + encodeURIComponent(pageParam)
-      return api<Page<T>>(pageParam ? path + suffix : path, { signal })
+      return api<Page<T> & Meta>(pageParam ? path + suffix : path, { signal })
     },
     getNextPageParam: page => page.next_cursor,
     retry: false,

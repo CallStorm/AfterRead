@@ -1,0 +1,15 @@
+.growth { margin-block: 16px; }
+.growth .line select { width: auto; }
+.growth textarea {
+  display: block; width: 100%; margin-top: 6px; min-height: 90px; padding: 14px;
+  border: 1px solid #d3dbce; background: #fdfdfa; border-radius: 8px; color: inherit;
+  font: 16px/1.7 var(--serif); resize: vertical;
+}
+.growth .picker, .practice-event { background: #f5f6ef; border-radius: 10px; padding: 16px; }
+.growth .picker { max-height: 270px; overflow: auto; gap: 8px; }
+.growth .picker label { cursor: pointer; }
+.practice-event > div, .practice h3 { white-space: pre-wrap; }
+.practice-event .evidence { margin-top: 10px; }
+.practice .pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.practice fieldset { border-top: 1px solid #e1e4d9; padding-top: 14px; }
+.growth .practice form { max-width: 700px; }

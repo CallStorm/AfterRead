@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { JSONContent } from '@tiptap/core'
 import { DocumentView, NoteEditor } from '../../components/NoteEditor'
 import { Cards } from '../knowledge/Cards'
+import { PlanButton } from '../growth/Practice'
 import { DraftEditor } from '../knowledge/DraftEditor'
 import { messageFor } from '../../clients/http'
 import { More, useFeed, useItem, useWrite } from './data'
@@ -173,6 +174,7 @@ function Entry({ token, note, edit, editing, collect }: {
     <Body note={note} />
     <div className="line note-actions">
       <button className="quiet" onClick={collect}>整理为知识</button>
+      <PlanButton token={token} source={note.source_id} />
       <button className="quiet" disabled={busy || editing} onClick={() => edit(note)}>编辑</button>
       <button className="quiet" disabled={busy} onClick={() => write(path + '/think-later',
         { enabled: !note.think_later }, 'PUT')}>{note.think_later ? '取消稍后思考' : '标记稍后思考'}</button>

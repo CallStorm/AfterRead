@@ -4,6 +4,7 @@ import { DocumentView, NoteEditor } from '../../components/NoteEditor'
 import { useQueryClient } from '@tanstack/react-query'
 import { Compare } from './Compare'
 import { Recognition } from './Recognition'
+import { HistorySearch, EmbeddingPermission } from '../knowledge/HistorySearch'
 import Discussion from '../companion/SourcePicker'
 import { Cards } from '../knowledge/Cards'
 import { PlanButton } from '../growth/Practice'
@@ -131,6 +132,7 @@ function Visibility({ token, note }: { token: string; note: Note }) {
       <label><input type="checkbox" checked={value.cross_book} disabled={busy || !value.searchable}
         onChange={e => update(value.searchable, e.target.checked)} /> 允许跨书引用</label>
     </div>
+    {value.searchable && <EmbeddingPermission token={token} id={note.source_id} />}
     {error && <small role="alert">{error}</small>}
   </div>
 }
@@ -242,6 +244,7 @@ export function Workspace({ token, readingId, archived, active, onDraft, rereadi
     </div>
     {rereading && <small>先保存一条「独立判断」，再从该笔记主动对照上次阅读。</small>}
     {showCards && <Cards token={token} readingId={readingId} />}
+    <HistorySearch token={token} readingId={readingId} />
     <Discussion token={token} readingId={readingId} />
     {source && <DraftEditor token={token} sourceId={source} readingId={readingId} close={() => setSource('')} />}
     {feed.isSuccess && !feed.items.length && <small>{later ? '没有待思考的笔记。' : '这一遍还没有笔记。'}</small>}

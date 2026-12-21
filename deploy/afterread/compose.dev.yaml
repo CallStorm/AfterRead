@@ -17,6 +17,7 @@ x-storage-runtime: &storage-runtime
       - storage-keys:/keys:ro
     environment:
       <<: *runtime-env
+      AFTERREAD_QDRANT_URL: http://qdrant:6333
       AFTERREAD_S3_ENDPOINT: http://seaweedfs:8333
       AFTERREAD_S3_CONFIG: /keys/s3.json
       AFTERREAD_GATEWAY_CATALOG_URL: ${AFTERREAD_GATEWAY_CATALOG_URL:-}
@@ -25,6 +26,13 @@ x-storage-runtime: &storage-runtime
       AFTERREAD_ASSET_MAX_PIXELS: ${AFTERREAD_ASSET_MAX_PIXELS:-40000000}
 
 services:
+  qdrant:
+    image: qdrant/qdrant:v1.20.0
+    networks: [storage]
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    volumes:
+      - search-data:/qdrant/storage
   web:
     build:
       context: ../../web
@@ -128,6 +136,7 @@ networks:
     internal: true
 
 volumes:
+  search-data:
   postgres-data:
   storage-data:
   storage-keys:

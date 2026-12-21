@@ -3350,6 +3350,7 @@ components:
         applied: {type: string, enum: [exact, bm25, hybrid]}
         next_cursor: {type: string, minLength: 1}
         degraded_reason: {type: string, minLength: 1}
+        total: {type: integer, minimum: 0}
 
     Grant:
       type: object

@@ -217,3 +217,16 @@ docker compose -f deploy/afterread/compose.dev.yaml -f deploy/afterread/compose.
 uv run --project backend --locked pytest backend/tests/test_preferences.py backend/tests/integration/test_guidance.py backend/tests/test_contract.py -q
 uv run --project backend --locked pytest e2e/test_guidance.py -q
 ```
+
+## 阅读历史检索（0502）
+
+开发栈使用 Qdrant v1.20.0，存储网络内部端口 6333，数据卷 `search-data`。首次关键词查找会为该读者建立全文索引。精确查找直接访问 PostgreSQL。向量和分词数据也属于私人数据，不要公开端口或提交数据卷。
+
+API 按当前授权过滤并复核命中。Worker 每批最多处理 16 条，以来源版本和授权标记作为断点，抽样检查后按读者序号切换代次。后台约每分钟清理失效条目和已退役集合。当前按读者扫描材料及索引清单，大规模书库的延迟尚未压测。未启用模型重排。
+
+以下回归使用隔离的数据库、真实 Qdrant 和模拟嵌入网关，无需配置外部密钥。
+
+```shell
+uv run --project backend --locked pytest backend/tests/test_projection.py backend/tests/integration/test_rebuild.py -q
+uv run --project backend --locked pytest e2e/test_history_search.py -q
+```

@@ -51,7 +51,7 @@ SELECT = """
             AND v.purged_at IS NULL AND d.invalidated_at IS NULL AND d.deleted_at IS NULL)
             WHEN j.kind='thumbnail' AND j.state='done' AND s.deleted_at IS NULL
             AND s.invalidated_at IS NULL AND j.source_epoch=s.auth_epoch THEN s.id END AS result_source_id,j.created_at
-    FROM jobs j JOIN sources s ON (s.reader_id,s.id)=(j.reader_id,j.source_id)
+    FROM jobs j LEFT JOIN sources s ON (s.reader_id,s.id)=(j.reader_id,j.source_id)
     WHERE j.reader_id=%s
 """
 
@@ -134,13 +134,25 @@ def control_job(
         (state, *args),
     ).fetchone()
     if state == "queued":
-        deliver(conn, *args, version)
+        deliver(conn, *args, version, rebuild=job.kind == "rebuild")
+    if job.kind == "rebuild" and state == "cancelled":
+        conn.execute(
+            """UPDATE index_generations SET state='retired' FROM jobs j
+            WHERE j.reader_id=%s AND j.id=%s AND (index_generations.reader_id,index_generations.id)=(j.reader_id,j.generation_id)""",
+            args,
+        )
     if job.kind == "recognition":
-        conn.execute("""UPDATE ai_runs r SET state='cancelled',finished_at=now(),lease_expires_at=NULL
+        conn.execute(
+            """UPDATE ai_runs r SET state='cancelled',finished_at=now(),lease_expires_at=NULL
             FROM jobs j WHERE (r.reader_id,r.id)=(j.reader_id,j.ai_run_id)
-            AND j.reader_id=%s AND j.id=%s AND r.state IN ('pending','running')""", args)
-        conn.execute("""UPDATE content_grants g SET revoked_at=now() FROM jobs j
+            AND j.reader_id=%s AND j.id=%s AND r.state IN ('pending','running')""",
+            args,
+        )
+        conn.execute(
+            """UPDATE content_grants g SET revoked_at=now() FROM jobs j
             WHERE (g.reader_id,g.only_run_id)=(j.reader_id,j.ai_run_id)
-            AND j.reader_id=%s AND j.id=%s AND g.revoked_at IS NULL""", args)
+            AND j.reader_id=%s AND j.id=%s AND g.revoked_at IS NULL""",
+            args,
+        )
     finish_request(conn, "controlJob", key, job_id)
     return get_job(job_id, context)

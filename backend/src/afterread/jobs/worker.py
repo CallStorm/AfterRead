@@ -9,6 +9,7 @@ from afterread.jobs.dispatch import open_oban
 from afterread.jobs.expire_runs import expire_runs
 from afterread.jobs.purge_diagnostics import purge_diagnostics
 from afterread.settings import database_url
+from afterread.jobs.rebuild import clean_indexes
 
 
 async def expire_uploads(stop: asyncio.Event) -> None:
@@ -34,7 +35,10 @@ async def main() -> None:
 
     async with open_oban(consume=True):
         await asyncio.gather(
-            expire_uploads(stop), expire_runs(stop), purge_diagnostics(stop)
+            expire_uploads(stop),
+            expire_runs(stop),
+            purge_diagnostics(stop),
+            clean_indexes(stop),
         )
 
 

@@ -1,3 +1,4 @@
+import { HistorySearch } from '../knowledge/HistorySearch'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { messageFor } from '../../clients/http'
 import { Preview } from '../reading/Uploads'
@@ -242,6 +243,7 @@ export function Shelf({ token }: { token: string }) {
             <button onClick={() => setEditing('new')}><span aria-hidden="true">＋</span>添加书籍</button>
           </div>
         </div>
+        <HistorySearch token={token} />
         <Today follow={setGrowth} />
         <Suspense fallback={null}><Discussion token={token} /></Suspense>
         <nav className="line filters" aria-label="书架分类">

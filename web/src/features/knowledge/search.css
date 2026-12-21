@@ -1,0 +1,8 @@
+.history-search { margin-block: 8px; }
+.history-search .finder { padding: 18px; border: 1px solid #d3dbce; border-radius: 12px; background: #fcfcf8; overflow-wrap: anywhere; }
+.finder .search-input { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; align-items: end; }
+.finder .search-input input, .finder fieldset { min-width: 0; }
+.finder button[aria-pressed=true] { background: #dcece0; }
+.finder summary { cursor: pointer; color: #235d50; }
+.finder .history-hit { display: grid; gap: 6px; padding: 12px; text-decoration: none; color: #183f35; border-left: 3px solid #779a82; background: #eff5ee; }
+.finder .history-hit:hover { background: #e1ecdf; }

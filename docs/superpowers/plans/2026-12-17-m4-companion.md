@@ -274,6 +274,6 @@ git commit --only -m "feat: M4.5 回答详情与七天诊断" -- backend/src/aft
 
 ## 阶段验收
 
-- [ ] 用合成样本发起讨论，中途断网、停止、撤权及重连。只有第一次启动会执行。确认前没有新卡片，切断网关后 M3 全部可用。
-- [ ] 运行 `uv run --no-project --script docs/api/check_contract.py` 和 `uv run --project backend pytest backend/tests -q`。保存测试结果、提交号与未通过的场景，不能用文档校验代替运行验证。
-- [ ] 将验收结果写进交付记录，通过后进入 [M5 · 画像、推荐与历史检索](2026-12-17-m5-memory.md)。
+- [x] 用合成样本发起讨论，中途断网、停止、撤权及重连。只有第一次启动会执行。确认前没有新卡片，切断网关后 M3 全部可用。
+- [x] 运行 `uv run --no-project --script docs/api/check_contract.py` 和 `uv run --project backend pytest backend/tests -q`。保存测试结果、提交号与未通过的场景，不能用文档校验代替运行验证。
+- [x] 将验收结果写进交付记录，通过后进入 [M5 · 画像、推荐与历史检索](2026-12-17-m5-memory.md)。

@@ -174,6 +174,14 @@ uv run --project backend --locked pytest backend/tests/test_recognition.py backe
 uv run --project backend --locked pytest e2e/test_ocr.py -q
 ```
 
+## M4.5 回答详情与 M4 阶段验收
+
+`6212647` 新增迁移 `0404` 和 2 个操作，累计 89 个业务操作。[完整 CI](https://github.com/CallStorm/AfterRead/actions/runs/50718973890) 通过 93 项后端、31 项浏览器和 1 项事件解析测试。接口示例、计划检查和前端构建均通过，无失败项。
+
+- 数据库从空库和 `0403` 升级。诊断满 168 小时即不可查询，Worker 每小时清理。清理后反馈和获准引用仍在。正文、图片说明及密钥的合成标记未出现在受检日志、追踪属性或诊断数据中。
+- 模拟网关验证并发启动、流中断、停止、撤权、丢失结束事件后刷新。回答详情和反馈不会重发推理。诊断表读写失败时保留回答，未确认的草稿不会生成正式卡片。M3 无网关试读回归通过。
+- 测试使用隔离环境。本机 Bifrost 的单独联调已用合成问题和图片验证文字及图片调用，未将真实密钥用于 CI。网关自身的日志保留需另行管理。
+
 ## 本机 Bifrost
 
 Docker Desktop 开发环境可叠加 `deploy/afterread/compose.bifrost.yaml`。应用容器访问 `http://host.docker.internal:8080/v1/models`，聊天与识图使用同一主机的 `/v1/chat/completions`。这项 HTTP 例外只适用于本机开发。跨机器请使用受信 HTTPS。

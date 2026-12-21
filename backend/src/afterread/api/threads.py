@@ -99,9 +99,9 @@ def answer_sources(context, message_id, run_id, *, quotes_only=False):
     conn, reader = context
     sources = []
     citations = []
-    for sid, relation in conn.execute(
+    for sid, relation, locator in conn.execute(
         """
-        SELECT l.basis_id,l.relation FROM sources s JOIN source_links l
+        SELECT l.basis_id,l.relation,l.locator FROM sources s JOIN source_links l
         ON (s.reader_id,s.id)=(l.reader_id,l.derived_id)
         JOIN run_inputs i ON (i.reader_id,i.source_id)=(l.reader_id,l.basis_id)
         JOIN content_grants g ON (g.reader_id,g.id,g.source_id)=(i.reader_id,i.grant_id,i.source_id)
@@ -120,7 +120,11 @@ def answer_sources(context, message_id, run_id, *, quotes_only=False):
             continue
         sources.append(sid)
         if relation == "citation":
-            citations.append(Citation(source_id=sid, kind="quote"))
+            location = None
+            if locator and "start" in locator and "length" in locator:
+                start, length = locator["start"], locator["length"]
+                location = f"第 {start + 1}–{start + length} 字"
+            citations.append(Citation(source_id=sid, kind="quote", location=location))
     return sources, citations
 
 

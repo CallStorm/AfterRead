@@ -49,7 +49,7 @@ function History({ path }: { path: string }) {
 
 function Editor({ token, item, close }: { token: string; item?: Item; close?: () => void }) {
   const { write, busy, error } = useWrite(token)
-  return <form className="stack" onSubmit={async e => {
+  return <form className="stack profile-form" onSubmit={async e => {
     e.preventDefault()
     const form = e.currentTarget
     const data = Object.fromEntries(new FormData(form))
@@ -109,7 +109,7 @@ export function Learning({ token }: { token: string }) {
   const pending = useFeed<Observation>('/drafts?state=pending')
   const deferred = useFeed<Observation>('/drafts?state=deferred')
   const prompts = useFeed<Prompt>('/prompts')
-  return <div className="stack">
+  return <div className="stack learning">
     <strong>学习画像</strong>
     <small>确认后仍需在讨论中主动选用。保存草稿不会发送给模型。</small>
     <Editor token={token} />

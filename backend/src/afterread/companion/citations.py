@@ -1,5 +1,28 @@
+import re
+from itertools import islice
+
 from psycopg.types.json import Jsonb
 from afterread.api.drafts import ProfileIdea, NewKnowledge, save_payload
+
+
+QUOTED = re.compile(r'「([^「」]{8,500})」|“([^“”]{8,500})”|"([^"]{8,500})"')
+
+
+def verified_quotes(answer, texts, declared, question=None):
+    """Keep validated tool citations. Infer only unambiguous, verbatim quotations."""
+    quotes = {
+        sid: excerpt
+        for sid, excerpt in declared.items()
+        if excerpt.strip() and excerpt in answer and excerpt in texts.get(sid, "")
+    }
+    for match in islice(QUOTED.finditer(answer), 32):
+        excerpt = match.group(match.lastindex).strip()
+        if len(excerpt) < 8:
+            continue
+        hits = [sid for sid, text in texts.items() if excerpt in text]
+        if len(hits) == 1 and hits[0] != question:
+            quotes.setdefault(hits[0], excerpt)
+    return quotes
 
 
 def finish_answer(context, run_id, message, work, texts):
@@ -16,12 +39,16 @@ def finish_answer(context, run_id, message, work, texts):
         "INSERT INTO sources(reader_id,message_id) VALUES(%s,%s) RETURNING id",
         (owner, message),
     ).fetchone()[0]
+    verified = verified_quotes(answer, texts, work.citations, work.question_id)
     quotes = []
     for pos, (sid, text) in enumerate(texts.items()):
-        excerpt = work.citations.get(sid)
-        cited = excerpt and excerpt in text and excerpt in answer
-        if cited:
+        excerpt = verified.get(sid)
+        locator = None
+        if excerpt:
             quotes.append(sid)
+            locator = Jsonb(
+                {"kind": "quote", "start": text.index(excerpt), "length": len(excerpt)}
+            )
         conn.execute(
             """INSERT INTO source_links(reader_id,derived_id,basis_id,relation,position,locator)
             VALUES(%s,%s,%s,%s,%s,%s)""",
@@ -29,9 +56,9 @@ def finish_answer(context, run_id, message, work, texts):
                 owner,
                 source,
                 sid,
-                "citation" if cited else "basis",
+                "citation" if excerpt else "basis",
                 pos,
-                Jsonb({"kind": "quote"}) if cited else None,
+                locator,
             ),
         )
     for rank, (title, reason) in enumerate(work.recommendations, 1):

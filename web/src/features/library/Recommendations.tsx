@@ -6,8 +6,8 @@ export function Recommendations({ token }: { token: string }) {
   const feed = useFeed<Suggestion>('/recommendations')
   const { busy, write, error } = useWrite(token)
   const books = feed.items.filter(item => item.decision !== 'ignored')
-  return <div className="stack">
-    {!books.length && <small>在讨论中选择「荐书」，发送问题后可在这里查看候选。</small>}
+  return <div className="stack recommendations">
+    {feed.isSuccess && !books.length && <small>在讨论中选择「荐书」，发送问题后可在这里查看候选。</small>}
     {books.map(({ recommendation_id, title, reason, rank, decision }) => <article key={recommendation_id}>
       <strong>{rank} · {title}</strong><p>{reason}</p>
       {decision ? <small>已加入书架</small> : <div className="line">

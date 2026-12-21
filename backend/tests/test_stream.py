@@ -84,6 +84,7 @@ def test_stream(library, monkeypatch):
             run["state"] == "done" and run["answer"]["body"] == "如何验证？先试一小步。"
         )
         assert run["answer"]["citations"][0]["kind"] == "quote"
+        assert run["answer"]["citations"][0]["location"] == "第 1–4 字"
         assert (
             a.get(base + "drafts/" + run["draft_ids"][0]).json()["state"] == "pending"
         )

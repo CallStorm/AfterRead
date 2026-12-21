@@ -14,7 +14,7 @@ GUIDANCE = SERVER.replace(
         assert len(goals)==1
         goal=goals[0].split(" · ")[1]
         if request["scenario"]=="recommend" and body["messages"][-1]["role"]!="tool":
-            args=json.dumps(dict(title="示例书",reason=goal+"的练习"))
+            args=json.dumps(dict(title="目标：高德拉特《目标》",reason=goal+"的练习"))
             tool=dict(index=0,id="call_1",type="function",function=dict(name="recommend",arguments=args))
             chunk(dict(role="assistant",tool_calls=[tool]))
             chunk({},"tool_calls")
@@ -37,6 +37,7 @@ def test_guidance(accounts, workspace, page):
         expect(panel.get_by_label("核对画像")).to_have_value(goal)
         button(panel, "拒绝画像" if goal == "拒绝样本" else "确认画像").click()
         expect(panel.get_by_label("核对画像")).to_have_count(0)
+    expect(panel.get_by_label("画像内容")).to_have_css("display", "block")
     button(panel, "画像与模板").click()
     expect(panel.get_by_text("拒绝样本")).to_have_count(0)
     for i, (goal, scene) in enumerate(
@@ -58,7 +59,20 @@ def test_guidance(accounts, workspace, page):
         expect(
             panel.get_by_text(goal + "如何影响选择？", exact=True).first
         ).to_be_visible()
+    button(panel, "回答详情").first.click()
+    expect(
+        panel.locator(".answer-basis a").filter(has_text="画像").first
+    ).to_be_visible()
+    for width in [1280, 375]:
+        page.set_viewport_size({"width": width, "height": 850})
+        expect(panel.get_by_label("我的问题")).to_be_visible()
+        assert panel.evaluate("el => el.scrollWidth <= el.clientWidth")
+        assert panel.get_by_label("我的问题").evaluate(
+            "el => el.clientWidth > el.closest('fieldset').clientWidth * 0.8"
+        )
     button(panel, "荐书记录").click()
+    expect(panel.get_by_text("1 · 目标", exact=True)).to_be_visible()
     expect(panel.get_by_text("历史的练习")).to_be_visible()
     button(panel, "加入想读").click()
     expect(panel.get_by_text("已加入书架")).to_be_visible()
+    expect(button(page, "目标")).to_be_visible()

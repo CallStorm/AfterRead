@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass, field
 from typing import Callable
 from time import monotonic
@@ -110,8 +111,15 @@ class Work:
         return True
 
     def recommend(self, title: str, reason: str) -> bool:
-        """按推荐顺序登记一本书。提供书名和与本次目标相关的理由。"""
+        """按推荐顺序登记一本书。title 只填书名，不加作者、序号或书名号。reason 写与本次目标相关的理由。"""
         title, reason = title.strip(), reason.strip()
+        # Preserve composite titles such as 《史记》选读. Strip a repeated title
+        # and author only when the bracketed title independently matches.
+        match = re.fullmatch(r"([^《》]*)《([^《》]+)》", title)
+        if match:
+            prefix, book = (part.strip() for part in match.groups())
+            if not prefix or prefix.startswith((book + "：", book + ":")):
+                title = book
         if (
             self.scenario != "recommend"
             or not title

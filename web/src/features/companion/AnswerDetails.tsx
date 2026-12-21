@@ -11,12 +11,40 @@ type Step = {
   candidate_count?: number; selected_count?: number; truncated?: boolean; error_code?: string
 }
 type Details = {
-  used_source_ids: string[]; citations: { source_id: string }[]
+  used_source_ids: string[]; citations: { source_id: string; location?: string }[]
   diagnostics: 'available' | 'expired' | 'missing'; steps?: Step[]
 }
 
 const scenarios = { recommend: '荐书', guide: '导读', discuss: '讨论', organize: '整理', compare: '对照', review_feedback: '温习反馈' }
 export type Scenario = keyof typeof scenarios
+
+const kinds: Record<string, string> = {
+  note_version: '笔记', message: '讨论', profile_version: '画像', ocr_version: '图片文字',
+  card_version: '知识卡', practice_event: '实践', attempt: '温习',
+}
+
+function Basis({ id, quote, index }: { id: string; quote?: string; index: number }) {
+  const { data, isError } = useQuery({
+    queryKey: ['study', 'answer-source', id, quote], gcTime: 0, retry: false,
+    queryFn: async ({ signal }) => {
+      const source = await api<{ kind: string; text?: string }>('/sources/' + id, { signal })
+      const range = quote?.match(/^第 (\d+)–(\d+) 字$/)
+      const start = range ? Number(range[1]) - 1 : 0
+      const end = range ? Number(range[2]) : Infinity
+      const chars = Array.from(source.text ?? '')
+      let preview = chars.slice(start, Math.min(start + 55, end)).join('')
+      if (source.kind === 'profile_version' && !range) {
+        preview = preview.replace(/^goal · /, '目标 · ').replace(/^preference · /, '偏好 · ').replace(/^background · /, '背景 · ')
+      }
+      return { kind: kinds[source.kind] ?? '材料', preview: preview + (Math.min(chars.length, end) > start + 55 ? '…' : '') }
+    },
+  })
+  if (isError) return <small>材料 {index} 暂不可查看</small>
+  return <a href={'#source/' + id} target="_blank" rel="noreferrer">
+    <small>{quote !== undefined ? '引用' : '参考'} · {data?.kind ?? '材料'} {index} {quote}</small>
+    <span>{data?.preview || '查看原文'}</span>
+  </a>
+}
 
 export function AnswerDetails({ id, token, complete, scenario }: {
   id: string; token: string; complete: boolean; scenario: Scenario
@@ -33,7 +61,7 @@ export function AnswerDetails({ id, token, complete, scenario }: {
   const data = result.data
   const models = useQuery({ queryKey: ['study', '/models'], queryFn: directory, enabled: open, retry: false })
   const model = models.data?.find(item => item.binding_id === data?.steps?.[0]?.binding_id)
-  return <div className="stack">
+  return <div className="stack answer-details">
     <button className="quiet" aria-expanded={open} onClick={() => toggle(!open)}>回答详情</button>
     {open && <>
       {result.isFetching ? <small>正在核对依据…</small> : result.isError || !data
@@ -41,10 +69,10 @@ export function AnswerDetails({ id, token, complete, scenario }: {
         : <>
           <strong>回答依据</strong>
           {data.used_source_ids.length === 0 && <small>暂无可查看的依据</small>}
-          <div className="line">{data.used_source_ids.map((sid, i) =>
-            <a key={sid} href={'#source/' + sid} target="_blank" rel="noreferrer">
-              {data.citations.some(c => c.source_id === sid) ? '引用原文' : '参考材料'} {i + 1}
-            </a>)}</div>
+          <div className="answer-basis">{data.used_source_ids.map((sid, i) => {
+            const citation = data.citations.find(c => c.source_id === sid)
+            return <Basis key={sid} id={sid} index={i + 1} quote={citation && (citation.location ?? '')} />
+          })}</div>
           <strong>运行诊断</strong>
           <small>{scenarios[scenario]}{model && ' · ' + model.alias}</small>
           {data.diagnostics !== 'available' && <small>{data.diagnostics === 'expired'

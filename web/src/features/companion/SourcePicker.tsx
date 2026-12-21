@@ -104,25 +104,31 @@ function Question({ token, readingId, thread, model, compare, stream }: Scope & 
       else notify('问题已保存，尚未发送。')
     }
   }
-  return <fieldset disabled={busy} className="stack">
-    <strong>{label(model)}</strong>
-    {!compare && <label>讨论场景<select value={scene} onChange={e => { setScene(e.target.value); agree(false) }}>
-      {(['discuss', 'guide', 'recommend', 'organize'] as const).map(k => <option value={k} key={k}>{scenes[k]}</option>)}
-    </select></label>}
-    {prompt && <small>{prompt.origin === 'system' ? '系统模板' : '个人模板'} · {prompt.template}</small>}
+  return <fieldset disabled={busy} className="stack ask">
+    <div className="ask-heading"><strong>向阅读秘书提问</strong><small>{label(model)}</small></div>
+    <div className="scene-choice">
+      {!compare && <label>讨论场景<select value={scene} onChange={e => { setScene(e.target.value); agree(false) }}>
+        {(['discuss', 'guide', 'recommend', 'organize'] as const).map(k => <option value={k} key={k}>{scenes[k]}</option>)}
+      </select></label>}
+      {prompt && <small>{prompt.origin === 'system' ? '系统模板' : '个人模板'} · {prompt.template}</small>}
+    </div>
     <More feed={prompts} />
-    <small>只发送文字，不发送图片。另有持续授权的笔记可补查两轮。{!readingId && '跨书材料需先在出处与权限中允许跨书使用。'}</small>
-    {[...options].map(([id, name]) => <div className="line between" key={id}>
-      <a href={'#source/' + id} target="_blank" rel="noreferrer">{name}</a>
-      <select aria-label={name} value={choices[id] ?? ''} onChange={e => {
-        setChoices({ ...choices, [id]: e.target.value }); agree(false); notify('')
-      }}>
-        <option value="">不选</option><option value="selected">选中</option><option value="excluded">明确排除</option>
-      </select>
-    </div>)}
-    <More feed={profiles} /><More feed={notes} /><More feed={cards} />
-    {missing && <button className="quiet" onClick={() => { setChoices({}); agree(false) }}>来源已变化，清空选择</button>}
-    <label>我的问题<textarea rows={3} value={question} onChange={e => {
+    <div className="materials stack">
+      <div className="line between"><strong>本次材料</strong><small>已选 {selected.length} · 排除 {excluded.length}</small></div>
+      <small>只发送文字，不发送图片。另有持续授权的笔记可补查两轮。{!readingId && '跨书材料需先在出处与权限中允许跨书使用。'}</small>
+      {[...options].map(([id, name]) => <div className="material" data-choice={choices[id]} key={id}>
+        <a href={'#source/' + id} target="_blank" rel="noreferrer">{name}</a>
+        <select aria-label={name} value={choices[id] ?? ''} onChange={e => {
+          setChoices({ ...choices, [id]: e.target.value }); agree(false); notify('')
+        }}>
+          <option value="">不选</option><option value="selected">选中</option><option value="excluded">明确排除</option>
+        </select>
+      </div>)}
+      <More feed={profiles} /><More feed={notes} /><More feed={cards} />
+      {missing && <button className="quiet" onClick={() => { setChoices({}); agree(false) }}>来源已变化，清空选择</button>}
+    </div>
+    <label className="question-label">我的问题<textarea rows={4} placeholder={scene === 'recommend'
+      ? '想读什么主题？可以补充读过的书和想解决的问题。' : '写下你读到的位置、困惑或想验证的判断…'} value={question} onChange={e => {
       setQuestion(e.target.value); agree(false); notify('')
     }} /></label>
     <label><input type="checkbox" disabled={!prompt || prompts.isError} checked={consent} onChange={e => agree(e.target.checked)} /> 仅授权本次问题和选中的文字（{selected.length} 项）</label>
@@ -150,19 +156,23 @@ function Conversation({ token, readingId, thread, compare }: Scope & { thread: s
   const models = useQuery({ queryKey: ['study', '/models'], queryFn: directory, retry: false })
   const chat = models.data?.filter(item => item.purpose === 'chat') ?? []
   const model = chat.find(item => item.personal_override) ?? chat.find(item => item.system_default)
-  return <>
-    {feed.items.filter(m => m.speaker === 'reader').map(m => <div key={m.message_id}>
-      <strong>我</strong>
-      <div className="question-text">{m.body}</div>
-      {m.ai_run_id && <Answer id={m.ai_run_id} token={token} stream={stream} />}
-    </div>)}
-    <More feed={feed} />
-    {models.isSuccess && model?.enabled
-      ? <Question key={model.binding_id} token={token} thread={thread} readingId={readingId} model={model} compare={compare} stream={stream} />
-      : <small>请在「模型偏好」中确认可用的文字伴读接收方。</small>}
-    <button className="quiet" aria-expanded={grants} onClick={() => show(!grants)}>管理授权</button>
-    {grants && <Permissions token={token} models={models.data ?? []} />}
-  </>
+  return <div className="conversation stack">
+    <div className="exchanges stack">
+      {feed.items.filter(m => m.speaker === 'reader').map(m => <div className="exchange" key={m.message_id}>
+        <strong className="speaker">我的问题</strong>
+        <div className="question-text">{m.body}</div>
+        {m.ai_run_id && <Answer id={m.ai_run_id} token={token} stream={stream} />}
+      </div>)}
+      <More feed={feed} />
+    </div>
+    <div className="compose-column stack">
+      {models.isSuccess && model?.enabled
+        ? <Question key={model.binding_id} token={token} thread={thread} readingId={readingId} model={model} compare={compare} stream={stream} />
+        : <small>请在「模型偏好」中确认可用的文字伴读接收方。</small>}
+      <button className="quiet" aria-expanded={grants} onClick={() => show(!grants)}>管理授权</button>
+      {grants && <Permissions token={token} models={models.data ?? []} />}
+    </div>
+  </div>
 }
 
 export default function Discussion({ token, readingId, compare }: Scope & { compare?: Comparison }) {
@@ -175,7 +185,7 @@ export default function Discussion({ token, readingId, compare }: Scope & { comp
     const result = await write<Thread>('/threads', readingId ? { scope: 'run', reading_id: readingId } : { scope: 'library' })
     if (result) select(result.value.thread_id)
   }
-  return <section className="companion stack">
+  return <section className="companion stack" data-open={open}>
     <div className="line">
       <button className="quiet" aria-expanded={open} onClick={() => toggle(!open)}>
         {compare ? '准备对照讨论' : readingId ? '本遍讨论' : '书房讨论'}
@@ -183,7 +193,7 @@ export default function Discussion({ token, readingId, compare }: Scope & { comp
       {open && <button className="quiet" disabled={busy} onClick={create}>新建讨论</button>}
     </div>
     {open && <>
-      <div className="line">
+      <div className="line companion-nav">
         {['画像与模板', '荐书记录'].map(name => <button key={name} className="quiet" aria-expanded={panel === name}
           onClick={() => setPanel(panel === name ? '' : name)}>{name}</button>)}
       </div>

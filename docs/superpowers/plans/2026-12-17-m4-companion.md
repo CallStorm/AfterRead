@@ -241,7 +241,7 @@ git commit --only -m "feat: M4.4 主动识图与人工纠错" -- backend/src/aft
 | `getAnswerDetails` | `GET /messages/{message_id}/details` | 200 | 核对回答依据和七天内诊断 |
 | `rateAnswer` | `PUT /messages/{message_id}/feedback` | 204 | 记录本人对助手回答的反馈 |
 
-- [ ] **先写失败用例**　放入 `backend/tests/test_details.py`。
+- [x] **先写失败用例**　放入 `backend/tests/test_details.py`。
 
 ```python
 from afterread.telemetry.details import diagnostics_visible
@@ -252,19 +252,19 @@ def test_diagnostics_visible():
     assert not diagnostics_visible(604800)
 ```
 
-- [ ] 运行 `uv run --project backend pytest backend/tests/test_details.py -q`。首次应因缺少 `diagnostics_visible` 或断言不满足而失败。若是依赖或数据源错误，先修复环境再重跑。
-- [ ] **实现最小规则**　放入 `backend/src/afterread/telemetry/details.py`。
+- [x] 运行 `uv run --project backend pytest backend/tests/test_details.py -q`。首次应因缺少 `diagnostics_visible` 或断言不满足而失败。若是依赖或数据源错误，先修复环境再重跑。
+- [x] **实现最小规则**　放入 `backend/src/afterread/telemetry/details.py`。
 
 ```python
 def diagnostics_visible(age_seconds: int) -> bool:
     return 0 <= age_seconds < 168 * 3600
 ```
 
-- [ ] 在 `backend/migrations/versions/0404_details.py` 中按依赖顺序建表和索引。为私人表同步加入读者约束和行级策略。从空库和上一迁移各验证一次。
-- [ ] 按请求关联步骤耗时、模型绑定、用量、候选数量、裁剪标志与标准错误码。OpenTelemetry 在采集前限制字段，禁止正文、书名、图片、令牌和模型原始请求。只给本人展示仍有效的出处与依据。
-- [ ] 查询按 168 小时直接过滤过期行，定时清理独立执行。个人反馈与对话长期分开保存。网关计量与应用诊断不重复相加，诊断不可用时不补发推理。
-- [ ] **验证实际行为**　冻结到第 168 小时，诊断已过期而反馈和允许的原话仍在。将合成标记放入问题、图片说明及密钥字段并扫描日志，必须找不到标记。
-- [ ] 复跑 `uv run --project backend pytest backend/tests/test_details.py -q`，预期全部通过。仅暂存本任务涉及的文件，核对差异后提交。
+- [x] 在 `backend/migrations/versions/0404_details.py` 中按依赖顺序建表和索引。为私人表同步加入读者约束和行级策略。从空库和上一迁移各验证一次。
+- [x] 按请求关联步骤耗时、模型绑定、用量、候选数量、裁剪标志与标准错误码。OpenTelemetry 在采集前限制字段，禁止正文、书名、图片、令牌和模型原始请求。只给本人展示仍有效的出处与依据。
+- [x] 查询按 168 小时直接过滤过期行，定时清理独立执行。个人反馈与对话长期分开保存。网关计量与应用诊断不重复相加，诊断不可用时不补发推理。
+- [x] **验证实际行为**　冻结到第 168 小时，诊断已过期而反馈和允许的原话仍在。将合成标记放入问题、图片说明及密钥字段并扫描日志，必须找不到标记。
+- [x] 复跑 `uv run --project backend pytest backend/tests/test_details.py -q`，预期全部通过。仅暂存本任务涉及的文件，核对差异后提交。
 
 ```shell
 git add -- backend/src/afterread/telemetry/details.py backend/migrations/versions/0404_details.py backend/src/afterread/api/details.py backend/src/afterread/jobs/purge_diagnostics.py web/src/features/companion/AnswerDetails.tsx backend/tests/integration/test_diagnostics.py backend/tests/test_details.py

@@ -1,5 +1,7 @@
 from dataclasses import dataclass, field
 from typing import Callable
+from time import monotonic
+from afterread.telemetry.details import elapsed
 from uuid import UUID
 
 from afterread.api.library import one
@@ -50,7 +52,7 @@ def lookup(context, run_id, query, step):
         result[source] = text
         if len(result) == 3:
             break
-    return result
+    return result, len(rows)
 
 
 @dataclass
@@ -61,6 +63,9 @@ class Work:
     texts: dict[UUID, str]
     check: Callable
     progress: Callable
+    started: float = field(default_factory=monotonic)
+    steps: list[tuple] = field(default_factory=list)
+    tokens: tuple[int | None, int | None] = (None, None)
     rounds: int = 0
     citations: dict[UUID, str] = field(default_factory=dict)
     draft: tuple[str, str] | None = None
@@ -70,7 +75,15 @@ class Work:
         if self.rounds >= 2:
             raise RuntimeError("lookup limit")
         self.rounds += 1
-        rows = await self.check(query.strip(), self.rounds + 1) if query.strip() else {}
+        start = monotonic()
+        rows, count = (
+            await self.check(query.strip(), self.rounds + 1)
+            if query.strip()
+            else ({}, 0)
+        )
+        self.steps.append(
+            (self.rounds, "lookup", elapsed(start), count, len(rows), count > len(rows))
+        )
         self.texts.update(rows)
         self.progress(self.rounds, len(rows))
         return {str(k): v for k, v in rows.items()}

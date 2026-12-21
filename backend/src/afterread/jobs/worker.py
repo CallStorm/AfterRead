@@ -7,13 +7,16 @@ import psycopg
 
 from afterread.jobs.dispatch import open_oban
 from afterread.jobs.expire_runs import expire_runs
+from afterread.jobs.purge_diagnostics import purge_diagnostics
 from afterread.settings import database_url
 
 
 async def expire_uploads(stop: asyncio.Event) -> None:
     while not stop.is_set():
         try:
-            async with await psycopg.AsyncConnection.connect(database_url(), connect_timeout=5) as conn:
+            async with await psycopg.AsyncConnection.connect(
+                database_url(), connect_timeout=5
+            ) as conn:
                 await conn.execute("SELECT expire_uploads()")
         except psycopg.Error:
             # Do not log the database exception, which may contain private values.
@@ -30,7 +33,9 @@ async def main() -> None:
         asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop.set)
 
     async with open_oban(consume=True):
-        await asyncio.gather(expire_uploads(stop), expire_runs(stop))
+        await asyncio.gather(
+            expire_uploads(stop), expire_runs(stop), purge_diagnostics(stop)
+        )
 
 
 if __name__ == "__main__":

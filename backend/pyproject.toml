@@ -9,6 +9,7 @@ dependencies = [
     "httpx2>=2.18.1",
     "oban==0.8.1",
     "openai>=3.74.1,<4",
+    "opentelemetry-api>=1.46.2,<2",
     "pillow>=12,<14",
     "psycopg[binary]>=3.3.10",
     "pwdlib[argon2]>=0.3,<1",

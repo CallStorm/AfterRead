@@ -1,4 +1,6 @@
 import asyncio
+from time import monotonic
+from afterread.telemetry.details import record, elapsed
 import json
 from contextlib import suppress
 from uuid import UUID
@@ -26,7 +28,7 @@ from afterread.modules.knowledge.confirm import lock_reader
 router = APIRouter()
 
 
-def stop(context, run_id, state):
+def stop(context, run_id, state, work=None, error=None):
     conn, reader = context
     args = reader.account_id, run_id
     lock_reader(conn, reader.account_id)
@@ -44,6 +46,8 @@ def stop(context, run_id, state):
             "UPDATE run_inputs SET delivery=%s WHERE reader_id=%s AND ai_run_id=%s AND delivery='pending'",
             ("unknown" if state == "unknown" else "cancelled", *args),
         )
+        if work:
+            record(context, run_id, work, error)
 
 
 @router.post(
@@ -102,10 +106,12 @@ def checkpoint(
     )
     if not updated.rowcount:
         raise SessionError(409, "RUN_EXPIRED")
+    if finish:
+        record(context, run_id, finish)
     return result
 
 
-async def events(token, run, message, alias, texts, question):
+async def events(token, run, message, alias, texts, question, prep_ms):
     rid = run["ai_run_id"]
     ids = dict(threadId=run["thread_id"], runId=rid)
     queue = asyncio.Queue()
@@ -127,6 +133,8 @@ async def events(token, run, message, alias, texts, question):
         )
 
     work = Work(alias, run["scenario"], question, texts, check, progress)
+
+    work.steps.append((0, "prepare", prep_ms, len(texts), len(texts), False))
 
     async def produce():
         async for delta in agent.generate(work):
@@ -178,9 +186,20 @@ async def events(token, run, message, alias, texts, question):
             and exc.code != "RUN_EXPIRED"
         ) or isinstance(exc, agent.Rejected)
         state = "failed" if known_failure else "unknown"
+        error = (
+            "GATEWAY_REJECTED" if isinstance(exc, agent.Rejected) else "RUN_INTERRUPTED"
+        )
         with suppress(Exception):
             await asyncio.to_thread(
-                transaction, token, lambda ctx: stop(ctx, rid, state)
+                transaction,
+                token,
+                lambda ctx: stop(
+                    ctx,
+                    rid,
+                    state,
+                    work,
+                    error,
+                ),
             )
         yield frame(
             "RUN_ERROR", code="RUN_INTERRUPTED", message="回答已中断，请核对保存状态。"
@@ -208,6 +227,7 @@ def stream(ai_run_id: UUID, request: Request, context: ReaderContext):
     run = get_run(ai_run_id, context)
     if run["state"] != "pending":
         raise SessionError(409, "RUN_ALREADY_STARTED")
+    start = monotonic()
     texts = checked_inputs(context, ai_run_id, before_send=True)
     alias = local_choice(conn, "chat").alias
     updated = conn.execute(
@@ -230,6 +250,6 @@ def stream(ai_run_id: UUID, request: Request, context: ReaderContext):
         (owner, run["question_message_id"]),
     ).fetchone()[0]
     return EventStream(
-        events(cookie(request), run, message, alias, texts, question),
+        events(cookie(request), run, message, alias, texts, question, elapsed(start)),
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )

@@ -154,6 +154,9 @@ def test_stream(library, monkeypatch):
         run = a.get(path).json()
         assert run["state"] == "unknown" and run["answer"]["state"] == "interrupted"
         assert run["answer"]["body"] == "已保留"
+        details = a.get(base + "messages/" + run["answer"]["message_id"] + "/details")
+        assert details.json()["steps"][-1]["error_code"] == "RUN_INTERRUPTED"
+        assert "private failure" not in details.text
         assert a.post(path + "/stream", headers=token(a)).status_code == 409
 
         path = prepare()

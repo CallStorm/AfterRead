@@ -1,6 +1,7 @@
 """A single request-scoped agent. Only B's OpenAI-compatible chat endpoint is reachable."""
 
 import json
+from contextlib import suppress
 from afterread.adapters.litellm import auth_headers, endpoint as gateway_endpoint
 
 from afterread.companion.tools import Work
@@ -81,3 +82,8 @@ async def _stream(work: Work):
             async for delta in result.stream_text(delta=True, debounce_by=0.15):
                 if delta:
                     yield delta
+            # Missing usage must not turn a completed stream into a failed answer.
+            with suppress(Exception):
+                usage = result.usage
+                if usage.input_tokens or usage.output_tokens:
+                    work.tokens = usage.input_tokens, usage.output_tokens

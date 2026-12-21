@@ -3,12 +3,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../clients/http'
 import { streamRun } from '../../clients/events'
 import { useItem, useWrite } from '../reading/data'
+import { AnswerDetails, type Scenario } from './AnswerDetails'
 import type { Draft } from '../knowledge/Knowledge'
 
 const Editor = lazy(() => import('../knowledge/DraftEditor').then(m => ({ default: m.DraftEditor })))
 const states = { pending: '等待启动', running: '回答中', cancelled: '已取消', done: '已完成', failed: '未能完成', unknown: '结果未知，可能已产生费用，请先核实。' }
-type Run = { state: keyof typeof states; draft_ids: string[]
-  answer?: { body?: string; state: string; citations?: { source_id: string }[] } }
+type Run = { scenario: Scenario; state: keyof typeof states; draft_ids: string[]
+  answer?: { message_id: string; body?: string; state: string; citations?: { source_id: string }[] } }
 
 export function useDiscussion(token: string) {
   const cache = useQueryClient()
@@ -95,6 +96,8 @@ export function Discussion({ token, id, stream }: {
     {!live && answer?.state === 'interrupted' && <small>以上为已保存的片段。</small>}
     {!live && answer?.citations?.map((c, i) =>
       <a key={c.source_id} target="_blank" rel="noreferrer" href={'#source/' + c.source_id}>核对原文 {i + 1}</a>)}
+    {!live && run.data && answer && answer.state !== 'partial' &&
+      <AnswerDetails scenario={run.data.scenario} key={answer.message_id} id={answer.message_id} token={token} complete={answer.state === 'complete'} />}
     {!live && run.data?.draft_ids.map(d => <Proposal key={d} token={token} id={d} />)}
   </div>
 }

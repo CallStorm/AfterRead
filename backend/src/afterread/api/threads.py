@@ -9,7 +9,8 @@ from pydantic import BaseModel, Field, model_validator
 from afterread.adapters.postgres import finish_request
 from afterread.api.assets import claim
 from afterread.api.library import Input, Limit, Page, Text, get_reading, one, page
-from afterread.api.session import ReaderContext, RequestKey
+from afterread.api.session import ReaderContext, RequestKey, SessionError
+from afterread.api.sources import get_source
 from afterread.companion.context import check_scope
 from afterread.modules.knowledge.confirm import lock_reader
 
@@ -92,11 +93,47 @@ class Run(BaseModel):
 
 
 THREAD = "SELECT id AS thread_id,scope,run_id AS reading_id,created_at FROM threads WHERE reader_id=%s"
-MESSAGE = """SELECT m.id AS message_id,m.thread_id,m.seq,m.speaker,m.state,m.created_at,m.body,m.ai_run_id,s.id AS source_id,
-    (SELECT jsonb_agg(jsonb_build_object('source_id',l.basis_id,'kind',l.locator->>'kind') ORDER BY l.position)
-     FROM source_links l JOIN sources b ON (b.reader_id,b.id)=(l.reader_id,l.basis_id)
-     WHERE (l.reader_id,l.derived_id)=(s.reader_id,s.id) AND l.relation='citation'
-       AND b.deleted_at IS NULL AND b.invalidated_at IS NULL) AS citations
+
+
+def answer_sources(context, message_id, run_id, *, quotes_only=False):
+    conn, reader = context
+    sources = []
+    citations = []
+    for sid, relation in conn.execute(
+        """
+        SELECT l.basis_id,l.relation FROM sources s JOIN source_links l
+        ON (s.reader_id,s.id)=(l.reader_id,l.derived_id)
+        JOIN run_inputs i ON (i.reader_id,i.source_id)=(l.reader_id,l.basis_id)
+        JOIN content_grants g ON (g.reader_id,g.id,g.source_id)=(i.reader_id,i.grant_id,i.source_id)
+        WHERE s.reader_id=%s AND s.message_id=%s AND s.invalidated_at IS NULL AND s.deleted_at IS NULL
+        AND i.ai_run_id=%s AND i.delivery='responded' AND g.revoked_at IS NULL
+        AND (g.expires_at IS NULL OR g.expires_at>clock_timestamp())
+        AND l.relation IN ('citation','basis') ORDER BY l.position
+    """,
+        (reader.account_id, message_id, run_id),
+    ).fetchall():
+        if quotes_only and relation != "citation":
+            continue
+        try:
+            get_source(sid, context)
+        except SessionError:
+            continue
+        sources.append(sid)
+        if relation == "citation":
+            citations.append(Citation(source_id=sid, kind="quote"))
+    return sources, citations
+
+
+def attach_citations(context, message):
+    if message and message["speaker"] == "assistant" and message["state"] == "complete":
+        _, quotes = answer_sources(
+            context, message["message_id"], message["ai_run_id"], quotes_only=True
+        )
+        if quotes:
+            message["citations"] = quotes
+
+
+MESSAGE = """SELECT m.id AS message_id,m.thread_id,m.seq,m.speaker,m.state,m.created_at,m.body,m.ai_run_id,s.id AS source_id
     FROM messages m LEFT JOIN sources s ON (s.reader_id,s.message_id)=(m.reader_id,m.id)
     WHERE m.reader_id=%s AND m.purged_at IS NULL"""
 
@@ -158,7 +195,7 @@ def messages(
     conn, reader = context
     args = (reader.account_id, thread_id)
     one(conn, THREAD + " AND id=%s", args)
-    return page(
+    result = page(
         conn,
         request,
         cursor,
@@ -168,6 +205,9 @@ def messages(
         "m.seq",
         ("seq",),
     )
+    for message in result["items"]:
+        attach_citations(context, message)
+    return result
 
 
 @router.get(
@@ -195,6 +235,7 @@ def get_run(ai_run_id: UUID, context: ReaderContext) -> Run:
             + " AND m.ai_run_id=%s AND m.speaker='assistant' ORDER BY m.seq DESC LIMIT 1",
             args,
         ).fetchone()
+    attach_citations(context, result["answer"])
     return result
 
 

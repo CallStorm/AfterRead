@@ -58,6 +58,13 @@ def test_ocr(accounts, workspace, page):
     begin(page, accounts, "三张书摘")
     editor = page.get_by_role("textbox", name="笔记正文")
     editor.fill("我的原话")
+    writes = []
+
+    def track(request):
+        if request.method in ("POST","PUT") and "/api/v1/assets" in request.url:
+            writes.append(request.method)
+
+    page.on("request", track)
     await_hash = editor.evaluate("""async element=>{
         const dt=new DataTransfer()
         const hashes=[]
@@ -77,6 +84,7 @@ def test_ocr(accounts, workspace, page):
     uploads = page.locator(".uploads").get_by_role("status")
     expect(uploads).to_have_count(3)
     expect(uploads).to_have_text(["已上传"] * 3, timeout=30000)
+    assert writes == ["POST", "PUT"] * 3
     button(page, "保存笔记").click()
     note = page.locator("article.note")
     expect(note.locator("img")).to_have_count(3)

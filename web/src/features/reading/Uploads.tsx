@@ -32,7 +32,7 @@ export function useUploads(token: string, kind: 'cover' | 'page', initial: strin
     return () => active.forEach(c => c.abort())
   }, [])
 
-  async function upload(row: Row) {
+  async function upload(row: Row, previous?: Promise<void>) {
     const file = row.file
     if (!file || controllers.current.has(row.key)) return
     const controller = new AbortController()
@@ -44,6 +44,9 @@ export function useUploads(token: string, kind: 'cover' | 'page', initial: strin
     patch({ state: 'saving', error: undefined })
     let id = row.id
     try {
+      // Register queued files before waiting so unmount cancels the entire batch.
+      if (previous) await previous
+      if (signal.aborted) return
       if (!id) {
         const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
         const sha256 = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('')
@@ -84,6 +87,7 @@ export function useUploads(token: string, kind: 'cover' | 'page', initial: strin
 
   function add(files: File[]) {
     const keys = []
+    let previous: Promise<void> | undefined
     for (const file of kind === 'cover' ? files.slice(0, 1) : files) {
       const row: Row = { file, key: crypto.randomUUID(), putKey: crypto.randomUUID(), state: 'saving' }
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || !file.size || file.size > 16 * 1024 ** 2) {
@@ -93,7 +97,7 @@ export function useUploads(token: string, kind: 'cover' | 'page', initial: strin
       }
       setRows(items => [...items, row])
       keys.push(row.key)
-      if (row.file) void upload(row)
+      if (row.file) previous = upload(row, previous)
     }
     return keys
   }

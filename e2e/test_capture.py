@@ -7,7 +7,7 @@ from . import test_session
 accounts = test_session.accounts
 
 
-def capture_pair(accounts, page, title):
+def capture_pair(accounts, page, title, *, failed_index=1):
     begin(page, accounts, title)
     puts = []
     external = []
@@ -19,7 +19,7 @@ def capture_pair(accounts, page, title):
             return route.abort()
         if request.method == "PUT" and request.url.endswith("/content"):
             puts.append(request.url)
-            if len(puts) == 2:
+            if len(puts) == failed_index + 1:
                 return route.abort()
         route.continue_()
 
@@ -40,14 +40,14 @@ def capture_pair(accounts, page, title):
       element.dispatchEvent(new ClipboardEvent('paste', {clipboardData:dt, bubbles:true, cancelable:true}))
     }""")
     expect(button(page, "重试上传")).to_be_visible()
+    expect(page.locator(".uploads").get_by_text("已上传", exact=True)).to_have_count(1, timeout=30000)
     page.get_by_label("稍后思考", exact=True).check()
     button(page, "保存笔记").click()
     expect(button(page, "保存修订")).to_be_visible()
     expect(button(page, "保存修订")).to_be_disabled()
-    # The preview worker can still be processing the first image. Wait for the
-    # second PUT within the app's upload timeout before checking the DOM.
+    # Retry only the failed image, even if a later image has already committed.
     with page.expect_response(
-        lambda response: response.request.method == "PUT" and response.url == puts[1],
+        lambda response: response.request.method == "PUT" and response.url == puts[failed_index],
         timeout=60000,
     ) as retried:
         button(page, "重试上传").click()
@@ -62,7 +62,7 @@ def capture_pair(accounts, page, title):
 
 
 def test_capture_retry(accounts, page):
-    puts, external = capture_pair(accounts, page, "随录")
+    puts, external = capture_pair(accounts, page, "随录", failed_index=0)
     note = page.locator("article.note")
     button(page, "取消稍后思考").click()
     expect(button(page, "标记稍后思考")).to_be_visible()
@@ -72,7 +72,7 @@ def test_capture_retry(accounts, page):
     images = note.locator("img")
     expect(images).to_have_count(2)
     sources = images.evaluate_all("imgs => imgs.map(i => i.closest('a').href)")
-    assert len(set(sources)) == 2 and len(puts) == 3 and puts[2] == puts[1]
+    assert len(set(sources)) == 2 and len(puts) == 3 and puts[2] == puts[0]
     button(page, "历史版本").click()
     expect(page.get_by_text("第 1 版", exact=True)).to_be_visible()
     expect(page.get_by_text("第 3 版", exact=True)).to_have_count(0)

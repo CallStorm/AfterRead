@@ -1,5 +1,5 @@
 from psycopg.types.json import Jsonb
-from afterread.api.drafts import NewKnowledge, save_payload
+from afterread.api.drafts import ProfileIdea, NewKnowledge, save_payload
 
 
 def finish_answer(context, run_id, message, work, texts):
@@ -34,8 +34,24 @@ def finish_answer(context, run_id, message, work, texts):
                 Jsonb({"kind": "quote"}) if cited else None,
             ),
         )
+    for rank, (title, reason) in enumerate(work.recommendations, 1):
+        conn.execute(
+            """
+            INSERT INTO recommendations(reader_id,ai_run_id,rank,title,reason) VALUES(%s,%s,%s,%s,%s)
+        """,
+            (owner, run_id, rank, title, reason),
+        )
     draft = None
-    if work.draft:
+    if work.observation:
+        category, statement, scope = work.observation
+        content = ProfileIdea(
+            kind="profile",
+            category=category,
+            statement=statement,
+            source_ids=[work.question_id, source],
+            **({"applicable_scope": scope} if scope else {}),
+        )
+    elif work.draft:
         title, body = work.draft
         content = NewKnowledge(
             kind="knowledge",
@@ -49,12 +65,13 @@ def finish_answer(context, run_id, message, work, texts):
                 ],
             },
         )
+    if work.draft or work.observation:
         draft = conn.execute(
             """INSERT INTO drafts(reader_id,kind,run_id,ai_run_id)
-            SELECT t.reader_id,'knowledge',t.run_id,r.id FROM threads t JOIN ai_runs r
+            SELECT t.reader_id,%s,t.run_id,r.id FROM threads t JOIN ai_runs r
             ON (t.reader_id,t.id)=(r.reader_id,r.thread_id)
             WHERE r.reader_id=%s AND r.id=%s RETURNING id""",
-            (owner, run_id),
+            (content.kind, owner, run_id),
         ).fetchone()[0]
         save_payload(context, draft, content)
     conn.execute(

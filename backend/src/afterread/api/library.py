@@ -257,8 +257,10 @@ def add_book(body: BookInput, context: ReaderContext, key: RequestKey) -> Book:
     if previous:
         return get_book(previous, context)
     if body.recommendation_id:
-        # No recommendation can be owned until the recommendation module ships.
-        raise SessionError(404, "RESOURCE_UNAVAILABLE")
+        suggestion = one(conn, """SELECT title,ignored,book_id FROM recommendations
+            WHERE reader_id=%s AND id=%s FOR UPDATE""", (reader.account_id,body.recommendation_id))
+        if suggestion["ignored"] or suggestion["book_id"] or suggestion["title"] != body.title:
+            raise SessionError(409, "REVISION_CONFLICT")
     try:
         book_id, = conn.execute("""
             INSERT INTO library_books(reader_id,title,authors,book_id,cover_id,reading_goal,wanted_at)
@@ -266,6 +268,9 @@ def add_book(body: BookInput, context: ReaderContext, key: RequestKey) -> Book:
         """, (reader.account_id, *book_values(context, body))).fetchone()
     except UniqueViolation:
         raise SessionError(409, "BOOK_ALREADY_ADDED") from None
+    if body.recommendation_id:
+        conn.execute("UPDATE recommendations SET book_id=%s WHERE reader_id=%s AND id=%s",
+                     (book_id,reader.account_id,body.recommendation_id))
     finish_request(conn, "addBook", key, book_id)
     return get_book(book_id, context)
 

@@ -6,6 +6,8 @@ import { More, useFeed, useWrite } from '../reading/data'
 import { Discussion as Answer, useDiscussion } from './Discussion'
 import { directory, type Binding } from '../settings/ModelPreferences'
 import type { Card } from '../knowledge/Knowledge'
+import { Learning, describe, scenes, type Item, type Prompt } from '../profile/Learning'
+import { Recommendations } from '../library/Recommendations'
 import './discussion.css'
 
 type Scope = { token: string; readingId?: string }
@@ -64,9 +66,16 @@ function Question({ token, readingId, thread, model, compare, stream }: Scope & 
   const suffix = readingId ? '?reading_id=' + readingId : ''
   const notes = useFeed<Note>('/notes' + suffix)
   const cards = useFeed<Card>('/cards' + suffix)
+  const profiles = useFeed<Item>('/profile')
+  const prompts = useFeed<Prompt>('/prompts')
+  const [scene, setScene] = useState('discuss')
+  const scenario = compare ? 'compare' : scene
+  const prompt = prompts.items.find(p => p.scenario === scenario)
   const [choices, setChoices] = useState<Record<string, string>>({})
   const [question, setQuestion] = useState('')
-  const [consent, agree] = useState(false)
+  const [approved, approve] = useState('')
+  const consent = !!prompt && !prompts.isError && approved === scenario + ':' + prompt.revision
+  function agree(value: boolean) { approve(value && prompt ? scenario + ':' + prompt.revision : '') }
   const [notice, notify] = useState('')
   const { busy, write, error } = useWrite(token, explain)
   const options = new Map<string, string>()
@@ -75,6 +84,7 @@ function Question({ token, readingId, thread, model, compare, stream }: Scope & 
     if (text) options.set(note.source_id, text.slice(0, 90) + ' · 第 ' + note.version_no + ' 版')
   }
   for (const { current } of cards.items) options.set(current.source_id, current.title + ' · 第 ' + current.version_no + ' 版')
+  for (const item of profiles.items) if (!item.disabled) options.set(item.source_id, describe(item.content))
   compare?.previous.forEach((id, i) => options.set(id, '上次阅读材料 ' + (i + 1)))
   const ids = (mode: string) => Object.keys(choices).filter(id => choices[id] === mode)
   const selected = ids('selected')
@@ -82,7 +92,7 @@ function Question({ token, readingId, thread, model, compare, stream }: Scope & 
   const missing = [...selected, ...excluded].some(id => !options.has(id))
   async function prepare(send: boolean) {
     const result = await write<{ ai_run_id: string }>('/threads/' + thread + '/runs', {
-      binding_id: model.binding_id, scenario: compare ? 'compare' : 'discuss', question: question.trim(),
+      binding_id: model.binding_id, scenario, prompt_version_id: prompt?.prompt_version_id, question: question.trim(),
       consent: 'once', selected_source_ids: selected.length ? selected : undefined,
       exclude_source_ids: excluded.length ? excluded : undefined, initial_note_version_id: compare?.initial,
     })
@@ -96,6 +106,11 @@ function Question({ token, readingId, thread, model, compare, stream }: Scope & 
   }
   return <fieldset disabled={busy} className="stack">
     <strong>{label(model)}</strong>
+    {!compare && <label>讨论场景<select value={scene} onChange={e => { setScene(e.target.value); agree(false) }}>
+      {(['discuss', 'guide', 'recommend', 'organize'] as const).map(k => <option value={k} key={k}>{scenes[k]}</option>)}
+    </select></label>}
+    {prompt && <small>{prompt.origin === 'system' ? '系统模板' : '个人模板'} · {prompt.template}</small>}
+    <More feed={prompts} />
     <small>只发送文字，不发送图片。另有持续授权的笔记可补查两轮。{!readingId && '跨书材料需先在出处与权限中允许跨书使用。'}</small>
     {[...options].map(([id, name]) => <div className="line between" key={id}>
       <a href={'#source/' + id} target="_blank" rel="noreferrer">{name}</a>
@@ -105,12 +120,12 @@ function Question({ token, readingId, thread, model, compare, stream }: Scope & 
         <option value="">不选</option><option value="selected">选中</option><option value="excluded">明确排除</option>
       </select>
     </div>)}
-    <More feed={notes} /><More feed={cards} />
+    <More feed={profiles} /><More feed={notes} /><More feed={cards} />
     {missing && <button className="quiet" onClick={() => { setChoices({}); agree(false) }}>来源已变化，清空选择</button>}
     <label>我的问题<textarea rows={3} value={question} onChange={e => {
       setQuestion(e.target.value); agree(false); notify('')
     }} /></label>
-    <label><input type="checkbox" checked={consent} onChange={e => agree(e.target.checked)} /> 仅授权本次问题和选中的文字（{selected.length} 项）</label>
+    <label><input type="checkbox" disabled={!prompt || prompts.isError} checked={consent} onChange={e => agree(e.target.checked)} /> 仅授权本次问题和选中的文字（{selected.length} 项）</label>
     <div className="line">
       <button disabled={!question.trim() || !consent || missing || !!stream.active} onClick={() => prepare(true)}>发送问题</button>
       <button className="quiet" disabled={!question.trim() || !consent || missing} onClick={() => prepare(false)}>准备问题</button>
@@ -153,6 +168,7 @@ function Conversation({ token, readingId, thread, compare }: Scope & { thread: s
 export default function Discussion({ token, readingId, compare }: Scope & { compare?: Comparison }) {
   const [open, toggle] = useState(false)
   const [thread, select] = useState('')
+  const [panel, setPanel] = useState('')
   const list = useFeed<Thread>('/threads' + (readingId ? '?reading_id=' + readingId : ''), open)
   const { busy, write, error } = useWrite(token)
   async function create() {
@@ -167,6 +183,12 @@ export default function Discussion({ token, readingId, compare }: Scope & { comp
       {open && <button className="quiet" disabled={busy} onClick={create}>新建讨论</button>}
     </div>
     {open && <>
+      <div className="line">
+        {['画像与模板', '荐书记录'].map(name => <button key={name} className="quiet" aria-expanded={panel === name}
+          onClick={() => setPanel(panel === name ? '' : name)}>{name}</button>)}
+      </div>
+      {panel === '画像与模板' && <Learning token={token} />}
+      {panel === '荐书记录' && <Recommendations token={token} />}
       {error && <small role="alert">{error}</small>}
       {list.items.filter(t => t.scope === (readingId ? 'run' : 'library')).map(t =>
         <div className="line between" key={t.thread_id}>

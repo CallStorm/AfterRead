@@ -14,6 +14,8 @@ from afterread.api.members import router as members_router
 from afterread.api.models import router as models_router
 from afterread.api.recognition import router as recognition_router
 from afterread.api.threads import router as threads_router
+from afterread.api.profile import router as profile_router
+from afterread.api.recommendations import router as recommendations_router
 from afterread.api.details import router as details_router
 from afterread.api.grants import router as grants_router
 from afterread.api.notes import router as notes_router
@@ -33,6 +35,8 @@ def create_app() -> FastAPI:
     url = database_url()
     app.include_router(models_router, prefix="/api/v1", dependencies=[Depends(protect)])
     app.include_router(recognition_router, prefix="/api/v1", dependencies=[Depends(protect)])
+    app.include_router(profile_router, prefix="/api/v1", dependencies=[Depends(protect)])
+    app.include_router(recommendations_router, prefix="/api/v1", dependencies=[Depends(protect)])
     app.include_router(details_router, prefix="/api/v1", dependencies=[Depends(protect)])
     app.include_router(threads_router, prefix="/api/v1", dependencies=[Depends(protect)])
     app.include_router(events_router, prefix="/api/v1", dependencies=[Depends(protect)])

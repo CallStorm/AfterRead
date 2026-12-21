@@ -63,6 +63,9 @@ class Work:
     texts: dict[UUID, str]
     check: Callable
     progress: Callable
+    observation: tuple[str, str, str] | None = None
+    template: str = ""
+    recommendations: list[tuple[str, str]] = field(default_factory=list)
     started: float = field(default_factory=monotonic)
     steps: list[tuple] = field(default_factory=list)
     tokens: tuple[int | None, int | None] = (None, None)
@@ -101,7 +104,34 @@ class Work:
 
     def propose(self, title: str, body: str) -> bool:
         """提供一份待审知识草稿，不能直接入库。"""
-        if self.draft or not title.strip() or not body.strip():
+        if self.observation or self.draft or not title.strip() or not body.strip():
             return False
         self.draft = title.strip(), body.strip()
+        return True
+
+    def recommend(self, title: str, reason: str) -> bool:
+        """按推荐顺序登记一本书。提供书名和与本次目标相关的理由。"""
+        title, reason = title.strip(), reason.strip()
+        if (
+            self.scenario != "recommend"
+            or not title
+            or not reason
+            or len(self.recommendations) >= 3
+        ):
+            return False
+        if any(name == title for name, _ in self.recommendations):
+            return False
+        self.recommendations.append((title, reason))
+        return True
+
+    def observe(self, category: str, statement: str, scope: str = "") -> bool:
+        """仅在读者要求记录明确表达的学习目标、背景或偏好时，提交待审画像。category 取 goal、background 或 preference。"""
+        if (
+            self.draft
+            or self.observation
+            or category not in ("goal", "background", "preference")
+            or not statement.strip()
+        ):
+            return False
+        self.observation = category, statement.strip(), scope.strip()
         return True

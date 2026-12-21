@@ -1,5 +1,6 @@
 """Validate explicit material. Never infer permission from a link or a previous turn."""
 
+from afterread.modules.profile.preferences import personalize
 from afterread.api.library import get_reading, one
 from afterread.api.models import local_choice, verify
 from afterread.api.session import SessionError
@@ -79,6 +80,24 @@ def check_scope(context, thread, run, chosen, excluded):
         item = get_source(source, context)
         if source in chosen and not item["text"]:
             raise SessionError(422, "INVALID_INPUT")
+        if item["kind"] == "profile_version":
+            current = conn.execute(
+                """
+                SELECT NOT i.disabled FROM profile_items i JOIN profile_versions v
+                ON (i.reader_id,i.id)=(v.reader_id,v.item_id)
+                WHERE i.reader_id=%s AND v.id=%s AND i.deleted_at IS NULL
+                AND NOT EXISTS(SELECT FROM profile_versions n WHERE
+                (n.reader_id,n.item_id)=(v.reader_id,v.item_id) AND n.version_no>v.version_no)
+            """,
+                (owner, item["entity_id"]),
+            ).fetchone()
+            if not personalize(
+                bool(current),
+                bool(current and current[0]),
+                bool(item["text"]),
+                source not in excluded,
+            ):
+                raise SessionError(409, "SCOPE_CONFLICT")
         prior = item["reading_id"]
         if prior and reading and prior != reading:
             current = get_reading(reading, context)

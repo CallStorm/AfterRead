@@ -224,6 +224,7 @@ def get_run(ai_run_id: UUID, context: ReaderContext) -> Run:
     result = one(
         conn,
         """SELECT r.id AS ai_run_id,r.thread_id,r.scenario,r.state,q.id AS question_message_id,
+        ARRAY(SELECT c.id FROM recommendations c WHERE (c.reader_id,c.ai_run_id)=(r.reader_id,r.id) ORDER BY c.rank) AS recommendation_ids,
         ARRAY(SELECT d.id FROM drafts d WHERE (d.reader_id,d.ai_run_id)=(r.reader_id,r.id) AND d.state!='invalid') AS draft_ids
         FROM ai_runs r JOIN messages q ON (q.reader_id,q.ai_run_id)=(r.reader_id,r.id)
         WHERE r.reader_id=%s AND r.id=%s AND q.speaker='reader'""",
@@ -267,7 +268,7 @@ def prepare(
     )
     run = conn.execute(
         """INSERT INTO ai_runs(reader_id,thread_id,scenario,binding_id,initial_note_version_id,attempt_id,prompt_id,template_revision,state)
-        VALUES(%s,%s,%s,%s,%s,%s,%s,'1','pending') RETURNING id""",
+        VALUES(%s,%s,%s,%s,%s,%s,%s,%s,'pending') RETURNING id""",
         (
             owner,
             thread_id,
@@ -276,6 +277,7 @@ def prepare(
             body.initial_note_version_id,
             body.attempt_id,
             body.prompt_version_id,
+            str(body.prompt_version_id or "1"),
         ),
     ).fetchone()[0]
     question = conn.execute(

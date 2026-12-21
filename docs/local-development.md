@@ -208,3 +208,12 @@ docker compose -f deploy/afterread/compose.dev.yaml -f deploy/afterread/compose.
 ```
 
 通用适配器默认使用 Bearer。若其他受信实例仅启用 Basic，可在服务端配置 `AFTERREAD_GATEWAY_AUTH=basic`，并将 `AFTERREAD_GATEWAY_KEY_FILE` 指向仅含用户名、半角冒号与密码的专用凭据文件。适配器按配置发送一种认证，不会在失败后尝试其他凭据。
+
+## M5.1 画像、导读与荐书验收
+
+迁移 `0501` 支持从空库及 `0404` 升级。后端隔离测试覆盖个人模板版本冲突、跨账号读写、画像确认和撤权、加入想读与忽略。浏览器通过 Caddy 和模拟网关，在同一书目下切换目标后核对导读问题及荐书理由，并使用模型工具登记候选。未测试真实供应商的荐书质量。
+
+```powershell
+uv run --project backend --locked pytest backend/tests/test_preferences.py backend/tests/integration/test_guidance.py backend/tests/test_contract.py -q
+uv run --project backend --locked pytest e2e/test_guidance.py -q
+```

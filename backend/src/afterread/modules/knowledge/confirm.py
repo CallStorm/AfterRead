@@ -49,3 +49,49 @@ def write_plan(conn, owner, content, links):
         links,
         content.expected_result,
     )
+
+
+def write_profile(conn, owner, content, links):
+    from psycopg.types.json import Jsonb
+    from afterread.api.session import SessionError
+
+    if content.base_profile_version_id:
+        old = conn.execute(
+            """
+            SELECT v.item_id,v.version_no FROM profile_versions v
+            JOIN profile_items i ON (i.reader_id,i.id)=(v.reader_id,v.item_id)
+            WHERE v.reader_id=%s AND v.id=%s AND i.deleted_at IS NULL AND NOT EXISTS(
+              SELECT FROM profile_versions n WHERE (n.reader_id,n.item_id)=(v.reader_id,v.item_id)
+                AND n.version_no>v.version_no)
+        """,
+            (owner, content.base_profile_version_id),
+        ).fetchone()
+        if not old:
+            raise SessionError(409, "REVISION_CONFLICT")
+        item, number = old
+    else:
+        item = conn.execute(
+            "INSERT INTO profile_items(reader_id) VALUES(%s) RETURNING id", (owner,)
+        ).fetchone()[0]
+        number = 0
+    version = conn.execute(
+        """
+        INSERT INTO profile_versions(reader_id,item_id,version_no,content) VALUES(%s,%s,%s,%s) RETURNING id
+    """,
+        (
+            owner,
+            item,
+            number + 1,
+            Jsonb(content.model_dump(mode="json", exclude_none=True)),
+        ),
+    ).fetchone()[0]
+    source = conn.execute(
+        "INSERT INTO sources(reader_id,profile_version_id) VALUES(%s,%s) RETURNING id",
+        (owner, version),
+    ).fetchone()[0]
+    for pos, (sid, relation) in enumerate(links):
+        conn.execute(
+            "INSERT INTO source_links(reader_id,derived_id,basis_id,relation,position) VALUES(%s,%s,%s,%s,%s)",
+            (owner, source, sid, relation, pos),
+        )
+    return source

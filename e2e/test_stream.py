@@ -43,9 +43,9 @@ SERVER = CATALOG.replace("HTTPServer", "ThreadingHTTPServer").replace(
 )
 
 
-def test_stream(accounts, workspace, page):
+def open_discussion(accounts, workspace, page, server=SERVER):
     _, docker = workspace
-    docker("exec", "-d", "-T", "api", "python", "-c", SERVER)
+    docker("exec", "-d", "-T", "api", "python", "-c", server)
     docker(
         "exec",
         "-T",
@@ -69,6 +69,12 @@ def test_stream(accounts, workspace, page):
     panel = page.locator(".companion")
     button(page, "书房讨论").click()
     button(panel, "新建讨论").click()
+    return panel
+
+
+def test_stream(accounts, workspace, page):
+    _, docker = workspace
+    panel = open_discussion(accounts, workspace, page)
     panel.get_by_label("我的问题").fill("如何验证？")
     panel.get_by_label("仅授权本次问题和选中的文字").check()
     streams = []

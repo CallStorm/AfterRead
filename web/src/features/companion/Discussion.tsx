@@ -4,6 +4,7 @@ import { api } from '../../clients/http'
 import { streamRun } from '../../clients/events'
 import { useItem, useWrite } from '../reading/data'
 import { AnswerDetails, type Scenario } from './AnswerDetails'
+import { Review, type Observation } from '../profile/Learning'
 import type { Draft } from '../knowledge/Knowledge'
 
 const Editor = lazy(() => import('../knowledge/DraftEditor').then(m => ({ default: m.DraftEditor })))
@@ -55,11 +56,12 @@ export function useDiscussion(token: string) {
 
 function Proposal({ id, token }: { id: string; token: string }) {
   const [open, toggle] = useState(false)
-  const draft = useItem<Draft>('/drafts/' + id)
+  const draft = useItem<Draft | Observation>('/drafts/' + id)
   if (!draft.data || !['pending', 'deferred'].includes(draft.data.state)) return null
+  if (draft.data.content?.kind === 'profile') return <Review key={draft.data.revision} draft={draft.data as Observation} token={token} />
   return <>
     <button className="quiet" onClick={() => toggle(true)}>查看待审草稿</button>
-    {open && <Suspense fallback={null}><Editor token={token} draft={draft.data} readingId={draft.data.reading_id}
+    {open && <Suspense fallback={null}><Editor token={token} draft={draft.data as Draft} readingId={(draft.data as Draft).reading_id}
       close={() => toggle(false)} /></Suspense>}
   </>
 }

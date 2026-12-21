@@ -16,7 +16,7 @@ router = APIRouter()
 
 class Source(BaseModel):
     source_id: UUID
-    kind: Literal["note_version", "asset", "card_version", "attempt", "practice_event", "message", "ocr_version"]
+    kind: Literal["note_version", "asset", "card_version", "attempt", "practice_event", "message", "ocr_version", "profile_version"]
     entity_id: UUID
     reading_id: UUID | None = None
     note_id: UUID | None = None
@@ -39,23 +39,25 @@ class Visibility(Input):
 
 SOURCE = """
     SELECT s.id AS source_id, coalesce(r.card_id,k.card_id) AS review_card_id,
-        v.note_id,k.card_id,coalesce(v.version_no,k.version_no,o.version_no) AS version_no,
-        coalesce(v.created_at,k.confirmed_at,m.created_at,o.created_at) AS created_at,
-        CASE WHEN s.ocr_version_id IS NOT NULL THEN 'ocr_version'
+        v.note_id,k.card_id,coalesce(v.version_no,k.version_no,o.version_no,p.version_no) AS version_no,
+        coalesce(v.created_at,k.confirmed_at,m.created_at,o.created_at,p.created_at) AS created_at,
+        CASE WHEN p.id IS NOT NULL THEN 'profile_version'
+        WHEN s.ocr_version_id IS NOT NULL THEN 'ocr_version'
         WHEN s.message_id IS NOT NULL THEN 'message'
         WHEN s.event_id IS NOT NULL THEN 'practice_event'
         WHEN s.attempt_id IS NOT NULL THEN 'attempt'
         WHEN s.card_version_id IS NOT NULL THEN 'card_version'
         WHEN s.asset_id IS NULL THEN 'note_version' ELSE 'asset' END AS kind,
-        coalesce(s.note_version_id,s.asset_id,s.card_version_id,s.attempt_id,s.event_id,s.message_id,s.ocr_version_id) AS entity_id,
+        coalesce(s.note_version_id,s.asset_id,s.card_version_id,s.attempt_id,s.event_id,s.message_id,s.ocr_version_id,s.profile_version_id) AS entity_id,
         coalesce(n.run_id,k.run_id,t.run_id,reviewed.run_id) AS reading_id,
-        coalesce(v.plain_text,k.plain_text,r.answer,e.text,m.body,o.body) AS text,v.location,s.searchable,s.cross_book,s.auth_epoch::text AS revision,
+        coalesce(v.plain_text,k.plain_text,r.answer,e.text,m.body,o.body,CASE WHEN p.id IS NOT NULL THEN concat_ws(' · ',p.content->>'category',p.content->>'statement',p.content->>'applicable_scope') END) AS text,v.location,s.searchable,s.cross_book,s.auth_epoch::text AS revision,
         ARRAY(SELECT l.basis_id FROM source_links l JOIN sources b
             ON (b.reader_id,b.id)=(l.reader_id,l.basis_id)
             WHERE (l.reader_id,l.derived_id)=(s.reader_id,s.id)
                 AND b.invalidated_at IS NULL AND b.deleted_at IS NULL
             GROUP BY l.basis_id ORDER BY min(l.position),l.basis_id) AS basis_ids
     FROM sources s
+    LEFT JOIN profile_versions p ON (p.reader_id,p.id)=(s.reader_id,s.profile_version_id)
     LEFT JOIN note_versions v ON (v.reader_id,v.id)=(s.reader_id,s.note_version_id)
     LEFT JOIN notes n ON (n.reader_id,n.id)=(v.reader_id,v.note_id)
     LEFT JOIN card_versions k ON (k.reader_id,k.id)=(s.reader_id,s.card_version_id)
@@ -68,7 +70,7 @@ SOURCE = """
     LEFT JOIN messages m ON (m.reader_id,m.id)=(s.reader_id,s.message_id)
     LEFT JOIN threads t ON (t.reader_id,t.id)=(m.reader_id,m.thread_id)
     WHERE s.reader_id=%s AND s.id=%s AND s.invalidated_at IS NULL AND s.deleted_at IS NULL
-        AND ((o.id IS NOT NULL AND o.purged_at IS NULL) OR (m.state='complete' AND m.purged_at IS NULL) OR e.id IS NOT NULL OR r.answered_at IS NOT NULL OR a.state='ready' OR (c.id IS NOT NULL AND c.deleted_at IS NULL AND k.purged_at IS NULL)
+        AND (p.content IS NOT NULL OR (o.id IS NOT NULL AND o.purged_at IS NULL) OR (m.state='complete' AND m.purged_at IS NULL) OR e.id IS NOT NULL OR r.answered_at IS NOT NULL OR a.state='ready' OR (c.id IS NOT NULL AND c.deleted_at IS NULL AND k.purged_at IS NULL)
              OR (n.id IS NOT NULL AND n.deleted_at IS NULL AND v.purged_at IS NULL))
 """
 
@@ -77,6 +79,11 @@ SOURCE = """
 def get_source(source_id: UUID, context: ReaderContext) -> Source:
     conn, reader = context
     row = one(conn, SOURCE, (reader.account_id, source_id))
+    if row["kind"] == "profile_version" and conn.execute(
+        "SELECT FROM review_attempts WHERE reader_id=%s AND answered_at IS NULL AND left_at IS NULL",
+        (reader.account_id,),
+    ).fetchone() is not None:
+        raise SessionError(409,"ANSWER_REQUIRED")
     if row["kind"] == "ocr_version":
         for basis in row["basis_ids"]:
             if conn.execute(f"SELECT 1 WHERE %s IN ({PROTECTED_SOURCES})",(basis,reader.account_id)).fetchone():

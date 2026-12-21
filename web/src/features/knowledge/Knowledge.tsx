@@ -42,7 +42,7 @@ function SourceItem({ id, trail = [] }: { id: string; trail?: string[] }) {
   const next = data.basis_ids.filter(key => key !== id && !trail.includes(key))
   return <blockquote>
     <small>{data.kind === 'note_version' ? '笔记原文' : data.kind === 'message' ? '讨论原文' :
-      data.kind === 'ocr_version' ? '图片文字' : '历史观点'} {data.location}
+      data.kind === 'profile_version' ? '学习画像' : data.kind === 'ocr_version' ? '图片文字' : '历史观点'} {data.location}
       {data.version_no && <> · 第 {data.version_no} 版</>}
       {data.created_at && <> · {new Date(data.created_at).toLocaleString('zh-CN')}</>}
       {location.hash !== '#source/' + id && <> · <a href={'#source/' + id} target="_blank" rel="noreferrer">打开原始版本</a></>}

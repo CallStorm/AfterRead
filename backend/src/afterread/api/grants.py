@@ -112,6 +112,11 @@ def revoke(grant_id: UUID, context: ReaderContext, key: RequestKey):
         "UPDATE content_grants SET revoked_at=coalesce(revoked_at,now()) WHERE reader_id=%s AND id=%s",
         (owner, grant_id),
     )
+    revoke_outputs(conn,owner,[grant_id])
+    finish_request(conn, "revokeGrant", key, grant_id)
+
+
+def revoke_outputs(conn,owner,grants):
     # Follow only assistant output, never the reader's original question or
     # an independently granted copy of the same input. UNION breaks cycles.
     runs = [
@@ -127,11 +132,11 @@ def revoke(grant_id: UUID, context: ReaderContext, key: RequestKey):
             UNION ALL SELECT false,basis_id,false,derived_id FROM source_links WHERE reader_id=%s
             UNION ALL SELECT false,source_id,true,ai_run_id FROM run_inputs WHERE reader_id=%s
         ), affected(is_run,node) AS (
-            SELECT true,ai_run_id FROM run_inputs WHERE reader_id=%s AND grant_id=%s
+            SELECT true,ai_run_id FROM run_inputs WHERE reader_id=%s AND grant_id=ANY(%s)
             UNION SELECT e.to_run,e.target FROM affected a JOIN edges e USING(is_run,node)
         ) SELECT node FROM affected WHERE is_run
     """,
-            (owner, owner, owner, owner, grant_id),
+            (owner, owner, owner, owner, grants),
         )
     ]
     if runs:
@@ -167,5 +172,13 @@ def revoke(grant_id: UUID, context: ReaderContext, key: RequestKey):
             FROM removed m WHERE (s.reader_id,s.message_id)=(m.reader_id,m.id)""",
             args,
         )
+        conn.execute("""
+            WITH RECURSIVE affected(id) AS (
+                SELECT s.id FROM sources s JOIN messages m ON (s.reader_id,s.message_id)=(m.reader_id,m.id)
+                WHERE s.reader_id=%s AND m.ai_run_id=ANY(%s) AND m.speaker='assistant'
+                UNION SELECT l.derived_id FROM source_links l JOIN affected a ON l.basis_id=a.id WHERE l.reader_id=%s
+            ) UPDATE sources SET invalidated_at=now(),auth_epoch=auth_epoch+1
+            WHERE reader_id=%s AND profile_version_id IS NOT NULL AND id IN (SELECT id FROM affected)
+        """,(*args,owner,owner))
+        conn.execute("DELETE FROM recommendations WHERE reader_id=%s AND ai_run_id=ANY(%s)",args)
         invalidate_drafts(conn, owner)
-    finish_request(conn, "revokeGrant", key, grant_id)

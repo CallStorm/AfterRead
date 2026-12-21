@@ -20,6 +20,7 @@ from afterread.api.session import (
 )
 from afterread.api.threads import Run, get_run
 from afterread.companion import agent
+from afterread.companion.prompts import run_template
 from afterread.companion.citations import finish_answer
 from afterread.companion.context import checked_inputs
 from afterread.companion.tools import Work, lookup
@@ -111,7 +112,7 @@ def checkpoint(
     return result
 
 
-async def events(token, run, message, alias, texts, question, prep_ms):
+async def events(token, run, message, alias, texts, question, prep_ms, template):
     rid = run["ai_run_id"]
     ids = dict(threadId=run["thread_id"], runId=rid)
     queue = asyncio.Queue()
@@ -132,7 +133,9 @@ async def events(token, run, message, alias, texts, question, prep_ms):
             )
         )
 
-    work = Work(alias, run["scenario"], question, texts, check, progress)
+    work = Work(
+        alias, run["scenario"], question, texts, check, progress, template=template
+    )
 
     work.steps.append((0, "prepare", prep_ms, len(texts), len(texts), False))
 
@@ -250,6 +253,15 @@ def stream(ai_run_id: UUID, request: Request, context: ReaderContext):
         (owner, run["question_message_id"]),
     ).fetchone()[0]
     return EventStream(
-        events(cookie(request), run, message, alias, texts, question, elapsed(start)),
+        events(
+            cookie(request),
+            run,
+            message,
+            alias,
+            texts,
+            question,
+            elapsed(start),
+            run_template(conn, owner, ai_run_id),
+        ),
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )

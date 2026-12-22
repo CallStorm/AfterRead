@@ -5,7 +5,9 @@ from afterread.api.session import SessionError
 
 def compact(value):
     return "".join(
-        ch for ch in unicodedata.normalize("NFKC", value or "").casefold() if ch.isalnum()
+        ch
+        for ch in unicodedata.normalize("NFKC", value or "").casefold()
+        if ch.isalnum()
     )
 
 
@@ -67,4 +69,19 @@ def require_history(conn, owner, card_id):
         (owner, card_id),
     ).fetchone()
     if blocked:
+        raise SessionError(409, "ANSWER_REQUIRED")
+
+
+def reviewing(conn, owner):
+    return bool(
+        conn.execute(
+            """SELECT 1 FROM review_attempts WHERE reader_id=%s
+        AND answered_at IS NULL AND left_at IS NULL LIMIT 1""",
+            (owner,),
+        ).fetchone()
+    )
+
+
+def require_discussion(conn, owner):
+    if reviewing(conn, owner):
         raise SessionError(409, "ANSWER_REQUIRED")

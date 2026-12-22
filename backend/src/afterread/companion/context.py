@@ -6,7 +6,7 @@ from afterread.api.models import local_choice, verify
 from afterread.api.session import SessionError
 from afterread.api.sources import get_source
 from afterread.modules.knowledge.confirm import lock_reader
-from afterread.modules.reading.visibility import require_history
+from afterread.modules.reading.visibility import require_history, require_discussion
 from afterread.modules.conversations.scope import selected_sources
 
 
@@ -19,6 +19,7 @@ def check_scope(context, thread, run, chosen, excluded):
         or local_choice(conn, "chat").binding_id != run["binding_id"]
     ):
         raise SessionError(409, "MODEL_BINDING_CONFLICT")
+    require_discussion(conn, owner)
     reading = thread["reading_id"]
     if run["scenario"] == "compare":
         if (
@@ -78,6 +79,21 @@ def check_scope(context, thread, run, chosen, excluded):
         if source in excluded:
             raise SessionError(422, "INVALID_INPUT")
         item = get_source(source, context)
+        # An explicit historic version may be examined, but an older answer
+        # must not silently reintroduce a superseded dependency.
+        if source not in chosen and item["kind"] in ("note_version", "card_version"):
+            table, parent = (
+                ("note_versions", "note_id")
+                if item["kind"] == "note_version"
+                else ("card_versions", "card_id")
+            )
+            if conn.execute(
+                f"""SELECT 1 FROM {table} v JOIN {table} newer
+                ON (newer.reader_id,newer.{parent})=(v.reader_id,v.{parent})
+                WHERE v.reader_id=%s AND v.id=%s AND newer.version_no>v.version_no""",
+                (owner, item["entity_id"]),
+            ).fetchone():
+                raise SessionError(409, "SCOPE_CONFLICT")
         if source in chosen and not item["text"]:
             raise SessionError(422, "INVALID_INPUT")
         if item["kind"] == "profile_version":
@@ -165,7 +181,8 @@ def checked_inputs(context, run_id, *, before_send=False):
           AND g.binding_id=%s AND (g.only_run_id IS NULL OR g.only_run_id=i.ai_run_id)
           AND i.delivery IN ('pending','responded')
           AND (i.step_no=1 OR (g.only_run_id IS NULL AND s.searchable)),
-          m.ai_run_id=i.ai_run_id AND m.speaker='reader',i.step_no
+          m.ai_run_id=i.ai_run_id AND m.speaker='reader',
+          CASE WHEN g.only_run_id IS NULL AND i.step_no=1 THEN 0 ELSE i.step_no END
         FROM run_inputs i JOIN content_grants g ON (i.reader_id,i.source_id,i.grant_id)=(g.reader_id,g.source_id,g.id)
         JOIN sources s ON (s.reader_id,s.id)=(i.reader_id,i.source_id)
         LEFT JOIN messages m ON (s.reader_id,s.message_id)=(m.reader_id,m.id)
@@ -184,7 +201,7 @@ def checked_inputs(context, run_id, *, before_send=False):
         context,
         run,
         run,
-        selected | {s for s, _, _, step in entries if step > 1},
+        selected | {s for s, _, _, step in entries if step != 1},
         excluded,
     )
     result = {s: get_source(s, context)["text"] for s, _, _, _ in entries}

@@ -12,7 +12,7 @@ import './discussion.css'
 
 type Scope = { token: string; readingId?: string }
 type Thread = { thread_id: string; scope: 'run' | 'library'; created_at: string }
-type Message = { message_id: string; speaker: string; state: string; body?: string; ai_run_id?: string }
+type Message = { message_id: string; source_id?: string; seq: number; speaker: string; state: string; body?: string; ai_run_id?: string }
 type Grant = { grant_id: string; source_id: string; binding_id: string; granted_at: string; only_run_id?: string; revoked_at?: string; expires_at?: string }
 type Note = { source_id: string; version_no: number; doc?: JSONContent }
 type Comparison = { initial: string; previous: string[] }
@@ -59,7 +59,8 @@ function plain(node?: JSONContent): string {
   return node?.text ?? node?.content?.map(plain).join(' ') ?? ''
 }
 
-function Question({ token, readingId, thread, model, compare, stream }: Scope & {
+function Question({ token, readingId, thread, model, compare, stream, messages }: Scope & {
+  messages: Message[]
   stream: ReturnType<typeof useDiscussion>
   thread: string; model: Binding; compare?: Comparison
 }) {
@@ -89,7 +90,14 @@ function Question({ token, readingId, thread, model, compare, stream }: Scope & 
   const ids = (mode: string) => Object.keys(choices).filter(id => choices[id] === mode)
   const selected = ids('selected')
   const excluded = ids('excluded')
-  const missing = [...selected, ...excluded].some(id => !options.has(id))
+  const answers = new Map(messages.filter(m => m.speaker === 'assistant').map(m => [m.ai_run_id, m]))
+  const turns = messages.flatMap(q => {
+    const a = answers.get(q.ai_run_id)
+    return q.speaker === 'reader' && q.body && q.source_id && q.state === 'complete' && q.ai_run_id &&
+      a?.speaker === 'assistant' && a.state === 'complete' && a.source_id && a.body && a.ai_run_id === q.ai_run_id && a.seq === q.seq + 1
+      ? [{ ids: [q.source_id, a.source_id], title: q.body.slice(0, 48), seq: q.seq }] : []
+  })
+  const missing = [...selected, ...excluded].some(id => !options.has(id) && !turns.some(t => t.ids.includes(id)))
   async function prepare(send: boolean) {
     const result = await write<{ ai_run_id: string }>('/threads/' + thread + '/runs', {
       binding_id: model.binding_id, scenario, prompt_version_id: prompt?.prompt_version_id, question: question.trim(),
@@ -115,7 +123,7 @@ function Question({ token, readingId, thread, model, compare, stream }: Scope & 
     <More feed={prompts} />
     <div className="materials stack">
       <div className="line between"><strong>本次材料</strong><small>已选 {selected.length} · 排除 {excluded.length}</small></div>
-      <small>只发送文字，不发送图片。另有持续授权的笔记可补查两轮。{!readingId && '跨书材料需先在出处与权限中允许跨书使用。'}</small>
+      <small>只发送文字，不发送图片。讨论时可带入已持续授权的个人目标。持续授权且允许检索的材料可补查两轮。{!readingId && '跨书材料需先在出处与权限中允许跨书使用。'}</small>
       {[...options].map(([id, name]) => <div className="material" data-choice={choices[id]} key={id}>
         <a href={'#source/' + id} target="_blank" rel="noreferrer">{name}</a>
         <select aria-label={name} value={choices[id] ?? ''} onChange={e => {
@@ -124,9 +132,25 @@ function Question({ token, readingId, thread, model, compare, stream }: Scope & 
           <option value="">不选</option><option value="selected">选中</option><option value="excluded">明确排除</option>
         </select>
       </div>)}
+      {!!turns.length && <details className="turn-memory">
+        <summary>续聊记忆 · 管理已加载的 {turns.length} 轮问答</summary>
+        <p>默认不带入旧问答。持续授权后，当前模型可在同一讨论中使用最近两轮原文及更早的本地摘录。只保存不会发送。可在「管理授权」撤回。</p>
+        {turns.map(({ ids, title, seq }) =>
+          <div className="stack" key={ids[0]}>
+            <strong>第 {seq} 条 · {title}</strong>
+            <div className="line">
+              <label><input type="checkbox" checked={choices[ids[0]] === 'excluded'} onChange={e => {
+                const value = e.target.checked ? 'excluded' : ''
+                setChoices({ ...choices, [ids[0]]: value, [ids[1]]: value }); agree(false)
+              }} /> 本次排除这轮</label>
+              <TurnGrant token={token} model={model} ids={ids} />
+            </div>
+          </div>)}
+      </details>}
       <More feed={profiles} /><More feed={notes} /><More feed={cards} />
       {missing && <button className="quiet" onClick={() => { setChoices({}); agree(false) }}>来源已变化，清空选择</button>}
     </div>
+    {turns.length > 0 && scenario === 'discuss' && <small>续聊会同时使用已持续授权的问答。可展开「续聊记忆」排除本次不需要的内容。</small>}
     <label className="question-label">我的问题<textarea rows={4} placeholder={scene === 'recommend'
       ? '想读什么主题？可以补充读过的书和想解决的问题。' : '写下你读到的位置、困惑或想验证的判断…'} value={question} onChange={e => {
       setQuestion(e.target.value); agree(false); notify('')
@@ -149,6 +173,25 @@ function Question({ token, readingId, thread, model, compare, stream }: Scope & 
   </fieldset>
 }
 
+function TurnGrant({ token, model, ids }: { token: string; model: Binding; ids: string[] }) {
+  const [open, setOpen] = useState(false)
+  const grants = useFeed<Grant>('/grants', open)
+  const { busy, error, write } = useWrite(token, explain)
+  const missing = ids.filter(id => !grants.items.some(g => g.source_id === id && g.binding_id === model.binding_id &&
+    !g.only_run_id && !g.revoked_at && (!g.expires_at || Date.parse(g.expires_at) > Date.now())))
+  if (!open) return <button className="quiet" onClick={() => setOpen(true)}>查看续聊授权</button>
+  if (grants.isError) return <small role="alert">暂时无法核对授权。</small>
+  if (!grants.isSuccess) return <small>正在核对授权…</small>
+  if (!missing.length) return <small>已授权给 {model.alias} · {model.recipient}</small>
+  if (grants.hasNextPage) return <More feed={grants} />
+  return <>
+    <button className="quiet" disabled={busy} onClick={() => write('/grants', { source_ids: missing, binding_id: model.binding_id })}>
+      持续授权这轮问答给 {model.alias} · {model.recipient} · 第 {model.revision} 版
+    </button>
+    {error && <small role="alert">{error}</small>}
+  </>
+}
+
 function Conversation({ token, readingId, thread, compare }: Scope & { thread: string; compare?: Comparison }) {
   const [grants, show] = useState(false)
   const stream = useDiscussion(token)
@@ -167,7 +210,7 @@ function Conversation({ token, readingId, thread, compare }: Scope & { thread: s
     </div>
     <div className="compose-column stack">
       {models.isSuccess && model?.enabled
-        ? <Question key={model.binding_id} token={token} thread={thread} readingId={readingId} model={model} compare={compare} stream={stream} />
+        ? <Question messages={feed.items} key={model.binding_id} token={token} thread={thread} readingId={readingId} model={model} compare={compare} stream={stream} />
         : <small>请在「模型偏好」中确认可用的文字伴读接收方。</small>}
       <button className="quiet" aria-expanded={grants} onClick={() => show(!grants)}>管理授权</button>
       {grants && <Permissions token={token} models={models.data ?? []} />}

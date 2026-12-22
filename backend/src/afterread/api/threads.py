@@ -12,6 +12,7 @@ from afterread.api.library import Input, Limit, Page, Text, get_reading, one, pa
 from afterread.api.session import ReaderContext, RequestKey, SessionError
 from afterread.api.sources import get_source
 from afterread.companion.context import check_scope
+from afterread.modules.reading.visibility import require_discussion
 from afterread.modules.knowledge.confirm import lock_reader
 
 router = APIRouter()
@@ -197,6 +198,7 @@ def messages(
     limit: Limit = 20,
 ) -> Page[Message]:
     conn, reader = context
+    require_discussion(conn, reader.account_id)
     args = (reader.account_id, thread_id)
     one(conn, THREAD + " AND id=%s", args)
     result = page(
@@ -219,6 +221,7 @@ def messages(
 )
 def get_run(ai_run_id: UUID, context: ReaderContext) -> Run:
     conn, reader = context
+    require_discussion(conn, reader.account_id)
     args = (reader.account_id, ai_run_id)
     if conn.execute(
         "SELECT 1 FROM ai_runs WHERE reader_id=%s AND id=%s AND state='running' AND lease_expires_at<=clock_timestamp()",

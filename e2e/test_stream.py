@@ -18,6 +18,11 @@ SERVER = CATALOG.replace("HTTPServer", "ThreadingHTTPServer").replace(
         assert body["model"]=="paper" and body["stream"]
         with open("/tmp/requests","a") as f:
             f.write("1")
+        prompt=json.loads(body["messages"][-1]["content"])
+        if prompt["question"]=="停止":
+            assert "history" not in prompt and "如何验证" not in str(prompt)
+        if prompt["question"]=="拒绝":
+            assert "如何验证" in str(prompt["sources"]) and prompt["history"]
         if "拒绝" in body["messages"][-1]["content"]:
             return self.send_error(403)
         self.send_response(200)
@@ -105,6 +110,12 @@ def test_stream(accounts, workspace, page):
     assert len(streams) == 1
     assert docker("exec", "-T", "api", "cat", "/tmp/requests") == "1"
     page.unroute("**/stream", drop_end)
+    panel.get_by_text("续聊记忆 · 管理", exact=False).click()
+    button(panel, "查看续聊授权").click()
+    panel.get_by_role("button", name="持续授权这轮问答给").click()
+    expect(panel.get_by_text("已授权给 paper", exact=False)).to_be_visible()
+    panel.get_by_label("本次排除这轮").check()
+    expect(panel.get_by_text("已选 0 · 排除 2")).to_be_visible()
 
     def ask(question):
         panel.get_by_label("我的问题").fill(question)

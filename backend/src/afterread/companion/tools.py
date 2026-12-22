@@ -10,6 +10,31 @@ from afterread.api.session import SessionError
 from afterread.companion.context import check_scope
 
 
+def origins(context, ids):
+    """Keep provenance separate from the verbatim text used for citations."""
+    conn, reader = context
+    if not ids:
+        return {}
+    rows = conn.execute(
+        """SELECT s.id,b.title,(s.created_at AT TIME ZONE a.timezone)::date,
+        coalesce(m.speaker,'reader') FROM sources s
+        JOIN accounts a ON a.id=s.reader_id
+        LEFT JOIN note_versions v ON (v.reader_id,v.id)=(s.reader_id,s.note_version_id)
+        LEFT JOIN notes n ON (n.reader_id,n.id)=(s.reader_id,v.note_id)
+        LEFT JOIN messages m ON (m.reader_id,m.id)=(s.reader_id,s.message_id)
+        LEFT JOIN threads t ON (t.reader_id,t.id)=(s.reader_id,m.thread_id)
+        LEFT JOIN card_versions k ON (k.reader_id,k.id)=(s.reader_id,s.card_version_id)
+        JOIN reading_runs r ON r.reader_id=s.reader_id AND r.id=coalesce(n.run_id,t.run_id,k.run_id)
+        JOIN library_books b ON (b.reader_id,b.id)=(r.reader_id,r.library_book_id)
+        WHERE s.reader_id=%s AND s.id=ANY(%s) AND b.deleted_at IS NULL AND s.cross_book""",
+        (reader.account_id, list(ids)),
+    ).fetchall()
+    return {
+        str(s): dict(book=title, date=str(day), speaker=speaker)
+        for s, title, day, speaker in rows
+    }
+
+
 def lookup(context, run_id, query, step):
     conn, reader = context
     args = reader.account_id, run_id
@@ -28,19 +53,25 @@ def lookup(context, run_id, query, step):
     }
     rows = conn.execute(
         """
-        SELECT DISTINCT ON (s.id) s.id,g.id,v.plain_text FROM content_grants g
+        SELECT DISTINCT ON (s.id) s.id,g.id,coalesce(v.plain_text,m.body,k.plain_text) FROM content_grants g
         JOIN sources s ON (s.reader_id,s.id)=(g.reader_id,g.source_id)
-        JOIN note_versions v ON (s.reader_id,s.note_version_id)=(v.reader_id,v.id)
+        LEFT JOIN note_versions v ON (s.reader_id,s.note_version_id)=(v.reader_id,v.id)
+        LEFT JOIN messages m ON (s.reader_id,s.message_id)=(m.reader_id,m.id) AND m.state='complete'
+        LEFT JOIN card_versions k ON (s.reader_id,s.card_version_id)=(k.reader_id,k.id)
         WHERE g.reader_id=%s AND g.binding_id=%s AND g.only_run_id IS NULL AND g.revoked_at IS NULL
           AND (g.expires_at IS NULL OR g.expires_at>clock_timestamp()) AND s.searchable
-          AND strpos(lower(v.plain_text),lower(%s))>0
+          AND s.invalidated_at IS NULL AND s.deleted_at IS NULL
+          AND strpos(lower(coalesce(v.plain_text,m.body,k.plain_text)),lower(%s))>0
           AND NOT EXISTS(SELECT FROM run_inputs i WHERE (i.reader_id,i.source_id)=(s.reader_id,s.id) AND i.ai_run_id=%s)
         ORDER BY s.id,g.granted_at DESC LIMIT 12
     """,
         (reader.account_id, run["binding_id"], query, run_id),
     ).fetchall()
     result = {}
+    remaining = 3000
     for source, grant, text in rows:
+        if len(text) > remaining:
+            continue
         try:
             check_scope(context, run, run, {source}, excluded)
         except SessionError:
@@ -50,10 +81,11 @@ def lookup(context, run_id, query, step):
             VALUES (%s,%s,%s,%s,%s,'pending')""",
             (*args, source, grant, step),
         )
+        remaining -= len(text)
         result[source] = text
         if len(result) == 3:
             break
-    return result, len(rows)
+    return result, len(rows), origins(context, result) if not run["reading_id"] else {}
 
 
 @dataclass
@@ -66,6 +98,8 @@ class Work:
     progress: Callable
     observation: tuple[str, str, str] | None = None
     template: str = ""
+    provenance: dict = field(default_factory=dict)
+    history: list[dict] = field(default_factory=list)
     recommendations: list[tuple[str, str]] = field(default_factory=list)
     started: float = field(default_factory=monotonic)
     steps: list[tuple] = field(default_factory=list)
@@ -75,19 +109,20 @@ class Work:
     draft: tuple[str, str] | None = None
 
     async def search(self, query: str) -> dict[str, str]:
-        """只读补查已授权笔记，最多两轮。"""
+        """只读补查已授权材料，最多两轮。"""
         if self.rounds >= 2:
             raise RuntimeError("lookup limit")
         self.rounds += 1
         start = monotonic()
-        rows, count = (
+        rows, count, metadata = (
             await self.check(query.strip(), self.rounds + 1)
             if query.strip()
-            else ({}, 0)
+            else ({}, 0, {})
         )
         self.steps.append(
             (self.rounds, "lookup", elapsed(start), count, len(rows), count > len(rows))
         )
+        self.provenance.update(metadata)
         self.texts.update(rows)
         self.progress(self.rounds, len(rows))
         return {str(k): v for k, v in rows.items()}

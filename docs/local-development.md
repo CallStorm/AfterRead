@@ -230,3 +230,12 @@ API 按当前授权过滤并复核命中。Worker 每批最多处理 16 条，�
 uv run --project backend --locked pytest backend/tests/test_projection.py backend/tests/integration/test_rebuild.py -q
 uv run --project backend --locked pytest e2e/test_history_search.py -q
 ```
+
+## 续聊记忆（0503）
+
+会话记忆在开始发送时按当前读者、讨论、模型授权和排除项重新装配。显式材料优先，自动记忆按 8,000 字符预算扣除显式材料和问题，最多扫描 32 条获准消息。较早完整问答每条截取前 160 字，在当前事务内按区间复用，保留两条原始依据。摘要无需调用网关，不能直接充当逐字引文。补查每轮最多 3 项、3,000 字符。
+
+```shell
+uv run --project backend --locked pytest backend/tests/test_memory.py backend/tests/integration/test_memory_scope.py -q
+uv run --project backend --locked pytest e2e/test_stream.py e2e/test_review.py -q
+```

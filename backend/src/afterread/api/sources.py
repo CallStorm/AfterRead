@@ -79,7 +79,7 @@ SOURCE = """
 def get_source(source_id: UUID, context: ReaderContext) -> Source:
     conn, reader = context
     row = one(conn, SOURCE, (reader.account_id, source_id))
-    if row["kind"] == "profile_version" and conn.execute(
+    if row["kind"] in ("profile_version", "message") and conn.execute(
         "SELECT FROM review_attempts WHERE reader_id=%s AND answered_at IS NULL AND left_at IS NULL",
         (reader.account_id,),
     ).fetchone() is not None:

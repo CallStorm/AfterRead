@@ -65,3 +65,8 @@
   }
   .companion .conversation:has(.exchange) .scene-choice { grid-template-columns: 1fr; gap: 4px; }
 }
+
+.turn-memory { border-block: 1px solid #d7e1dc; padding-block: 12px; overflow-wrap: anywhere; }
+.turn-memory summary { cursor: pointer; color: #235d50; }
+.turn-memory > .stack { padding-block: 10px; border-top: 1px solid #e2e7e1; }
+.turn-memory strong { font-size: .94rem; }

@@ -39,7 +39,7 @@ def finish_answer(context, run_id, message, work, texts):
         "INSERT INTO sources(reader_id,message_id) VALUES(%s,%s) RETURNING id",
         (owner, message),
     ).fetchone()[0]
-    verified = verified_quotes(answer, texts, work.citations, work.question_id)
+    verified = verified_quotes(answer, work.texts, work.citations, work.question_id)
     quotes = []
     for pos, (sid, text) in enumerate(texts.items()):
         excerpt = verified.get(sid)

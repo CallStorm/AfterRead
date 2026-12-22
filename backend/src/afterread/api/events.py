@@ -23,7 +23,8 @@ from afterread.companion import agent
 from afterread.companion.prompts import run_template
 from afterread.companion.citations import finish_answer
 from afterread.companion.context import checked_inputs
-from afterread.companion.tools import Work, lookup
+from afterread.companion.memory import recall
+from afterread.companion.tools import Work, origins, lookup
 from afterread.modules.knowledge.confirm import lock_reader
 
 router = APIRouter()
@@ -112,7 +113,9 @@ def checkpoint(
     return result
 
 
-async def events(token, run, message, alias, texts, question, prep_ms, template):
+async def events(
+    token, run, message, alias, texts, question, prep_ms, template, history, provenance
+):
     rid = run["ai_run_id"]
     ids = dict(threadId=run["thread_id"], runId=rid)
     queue = asyncio.Queue()
@@ -134,7 +137,15 @@ async def events(token, run, message, alias, texts, question, prep_ms, template)
         )
 
     work = Work(
-        alias, run["scenario"], question, texts, check, progress, template=template
+        alias,
+        run["scenario"],
+        question,
+        texts,
+        check,
+        progress,
+        template=template,
+        history=history,
+        provenance=provenance,
     )
 
     work.steps.append((0, "prepare", prep_ms, len(texts), len(texts), False))
@@ -232,6 +243,11 @@ def stream(ai_run_id: UUID, request: Request, context: ReaderContext):
         raise SessionError(409, "RUN_ALREADY_STARTED")
     start = monotonic()
     texts = checked_inputs(context, ai_run_id, before_send=True)
+    history, compressed, goals_added = recall(context, ai_run_id, texts)
+    if history or goals_added:
+        texts = checked_inputs(context, ai_run_id, before_send=True)
+        for source in compressed:
+            texts.pop(source)
     alias = local_choice(conn, "chat").alias
     updated = conn.execute(
         """UPDATE ai_runs SET state='running',started_at=clock_timestamp(),
@@ -262,6 +278,13 @@ def stream(ai_run_id: UUID, request: Request, context: ReaderContext):
             question,
             elapsed(start),
             run_template(conn, owner, ai_run_id),
+            history,
+            origins(context, texts)
+            if conn.execute(
+                "SELECT 1 FROM threads WHERE reader_id=%s AND id=%s AND scope='library'",
+                (owner, thread),
+            ).fetchone()
+            else {},
         ),
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )

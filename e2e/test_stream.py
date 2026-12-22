@@ -18,7 +18,7 @@ SERVER = CATALOG.replace("HTTPServer", "ThreadingHTTPServer").replace(
         assert body["model"]=="paper" and body["stream"]
         with open("/tmp/requests","a") as f:
             f.write("1")
-        prompt=json.loads(body["messages"][-1]["content"])
+        prompt=json.loads(next(m["content"] for m in body["messages"] if m["role"]=="user"))
         if prompt["question"]=="停止":
             assert "history" not in prompt and "如何验证" not in str(prompt)
         if prompt["question"]=="拒绝":
